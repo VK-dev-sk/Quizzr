@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Quizzer: turn any document into a test</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;800&family=Caveat:wght@700&family=Newsreader:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f2f6f8;--grid:#dbe6ed;--sheet:#fff;--ink:#17233b;--muted:#5b6a82;--line:#c8d5df;--accent:#2447d6;--accent-fg:#fff;--hi:#ffe66d;--hi-fg:#17233b;--good:#17794f;--goodbg:#dff3e8;--bad:#c42b45;--badbg:#fde8ec;--red:#d62f45;
+--sans:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:Newsreader,Georgia,"Times New Roman",serif;--hand:Caveat,"Segoe Print","Bradley Hand",cursive;
+color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0f1826;--grid:#1a2739;--sheet:#172234;--ink:#e8eef7;--muted:#9aa9bf;--line:#2c3b52;--accent:#8fb0ff;--accent-fg:#0d1730;--hi:#f2d544;--hi-fg:#15203a;--good:#6fd39b;--goodbg:#143426;--bad:#ff8fa0;--badbg:#3a1a22;--red:#ff7a8c;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#0f1826;--grid:#1a2739;--sheet:#172234;--ink:#e8eef7;--muted:#9aa9bf;--line:#2c3b52;--accent:#8fb0ff;--accent-fg:#0d1730;--hi:#f2d544;--hi-fg:#15203a;--good:#6fd39b;--goodbg:#143426;--bad:#ff8fa0;--badbg:#3a1a22;--red:#ff7a8c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background-color:var(--paper);background-image:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--paper)),var(--paper) 45%,color-mix(in srgb,var(--hi) 24%,var(--paper)));background-attachment:fixed;color:var(--ink);font:16px/1.55 var(--sans)}
+main{max-width:760px;margin:0 auto;padding:38px 18px 80px}
+h1{font:800 clamp(36px,8vw,56px)/1 var(--sans);letter-spacing:-.03em;margin:0}
+h2{font:600 22px/1.35 var(--serif);margin:0 0 12px}
+p.sub{color:var(--muted);margin:12px 0 28px;max-width:46ch;font-size:18px}
+a{color:var(--accent)}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:22px;margin-bottom:18px}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:36px 16px;text-align:center;cursor:pointer;background:var(--sheet);transition:border-color .15s,background .15s}
+.drop strong{font-size:19px;font-weight:600}
+.drop.on,.drop:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--sheet))}
+.drop small{display:block;color:var(--muted);margin-top:8px;font-size:14px}
+.row{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0}
+.row>label{flex:1;min-width:150px;font-size:14px;color:var(--muted);font-weight:500}
+select,textarea,input[type=text],input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-top:5px}
+textarea{min-height:150px;resize:vertical;font-family:var(--serif);font-size:18px;line-height:1.6}
+input.gap{width:150px;display:inline-block;margin:0 5px;padding:0 6px 2px;border:0;border-bottom:2px solid var(--accent);border-radius:0;background:transparent;font:600 19px/1.4 var(--sans);color:var(--accent);text-align:center}
+input.gap:focus-visible{outline:none;background:color-mix(in srgb,var(--hi) 55%,transparent)}
+button{font:600 15px/1.2 var(--sans);cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);padding:11px 18px;transition:transform .08s,border-color .15s}
+button:hover:not(:disabled):not(.good):not(.bad){border-color:var(--accent)}
+button:active:not(:disabled){transform:translateY(1px)}
+button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.seg{display:flex;gap:10px;margin-bottom:8px}
+.seg button{flex:1;padding:14px 16px;text-align:left}
+.seg button.sel{background:var(--hi);color:var(--hi-fg);border-color:var(--hi)}
+.seg button.sel .muted{color:inherit;opacity:.75}
+.opt{display:flex;gap:14px;align-items:baseline;width:100%;text-align:left;margin:10px 0;padding:14px 16px;font:500 18px/1.45 var(--serif)}
+.opt .ltr{font:700 17px var(--sans);color:var(--accent);min-width:1.1em}
+.opt.good{background:var(--goodbg);border-color:var(--good)}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}
+.opt.good .ltr{color:var(--good)}
+.opt.bad .ltr{color:var(--bad)}
+.file{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:8px 0;border-bottom:1px solid var(--line)}
+.file:last-child{border-bottom:0}
+.muted{color:var(--muted);font-size:14px}
+.err{background:var(--badbg);color:var(--bad);border-left:4px solid var(--bad);border-radius:6px;padding:12px 14px;margin:14px 0}
+.fb{background:var(--paper);border-left:4px solid var(--accent);border-radius:6px;padding:14px 16px;margin-top:14px}
+.bar{height:8px;background:var(--line);border-radius:4px;margin:8px 0 18px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:14px;font-weight:500}
+.tag{background:var(--hi);color:var(--hi-fg);padding:2px 9px;border-radius:4px;font-weight:600}
+.task{font:600 20px/1.55 var(--serif);white-space:pre-wrap;margin:10px 0}
+.task.passage{font-weight:400;line-height:2.5}
+.mark{display:inline-block;font:700 44px/1 var(--hand);color:var(--red);border:3px solid var(--red);border-radius:50%/60%;padding:6px 20px 10px;transform:rotate(-4deg)}
+.mark.big{font-size:68px;margin:8px 0 16px}
+.grade{display:flex;align-items:center;gap:16px;margin:4px 0 12px}
+.spin{width:30px;height:30px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;margin:20px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+ul{margin:6px 0 0;padding-left:20px}
+.mrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;font:500 17px/1.4 var(--serif)}
+.mrow select{width:55%;margin:0}.mrow.good{border-color:var(--good);background:var(--goodbg)}.mrow.bad{border-color:var(--bad);background:var(--badbg)}
+.fix{font:600 14px var(--sans);color:var(--good);margin-left:2px}.mrow .fix{flex-basis:100%}
+input.gap.good{color:var(--good);border-color:var(--good)}input.gap.bad{color:var(--bad);border-color:var(--bad)}
+input.gap:disabled{opacity:1;-webkit-text-fill-color:currentColor}
+#printarea{display:none}
+@media print{body{background:none!important}main{display:none}#printarea{display:block;color:#000;font:12pt/1.5 Georgia,serif}#printarea .pg{page-break-before:always}#printarea .ln{border-bottom:1px solid #999;height:26px}}
+@media (max-width:520px){.seg{flex-direction:column}.mark{font-size:36px}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="printarea"></div>
+<script>
+const MAX_CHARS = 40000;
+const S = { files: [], mode: 'quiz', n: 5, diff: 'medium', wtype: 'mixed', qtype: 'mixed', busy: false, err: '', lang: 'en', provider: 'gemini', key: '', model: 'gemini-3.5-flash' };
+const $ = s => document.querySelector(s);
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  kids.flat(Infinity).forEach(k => e.append(k && k.nodeType ? k : document.createTextNode(k == null || k === false ? '' : k)));
+  return e;
+}
+function show(...nodes) { const a = $('#app'); a.replaceChildren(...nodes.flat().filter(n => n && (n.nodeType || typeof n === 'string'))); window.scrollTo(0, 0); }
+const alltext = () => S.files.map(f => f.text).join('\n\n').slice(0, S.provider === 'nano' ? 5000 : MAX_CHARS);
+
+/* ---------- file extraction ---------- */
+const ext = n => (n.split('.').pop() || '').toLowerCase();
+const xmlParas = (xml, pTag, tTag) => {
+  const d = new DOMParser().parseFromString(xml, 'application/xml');
+  return [...d.getElementsByTagNameNS('*', pTag)].map(p => [...p.getElementsByTagNameNS('*', tTag)].map(t => t.textContent).join('')).filter(Boolean);
+};
+async function readPdf(buf) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const out = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const c = await (await pdf.getPage(i)).getTextContent();
+    out.push(c.items.map(x => x.str).join(' '));
+  }
+  return out.join('\n\n');
+}
+async function readDocx(buf) {
+  const z = await JSZip.loadAsync(buf);
+  const f = z.file('word/document.xml');
+  if (!f) throw new Error('Not a valid Word file');
+  return xmlParas(await f.async('string'), 'p', 't').join('\n');
+}
+async function readPptx(buf) {
+  const z = await JSZip.loadAsync(buf);
+  const num = n => +n.match(/(\d+)\.xml$/)[1];
+  const names = Object.keys(z.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => num(a) - num(b));
+  if (!names.length) throw new Error('No slides found');
+  const out = [];
+  for (const n of names) out.push('Slide ' + num(n) + ':\n' + xmlParas(await z.file(n).async('string'), 'p', 't').join('\n'));
+  const notes = Object.keys(z.files).filter(n => /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(n));
+  for (const n of notes) { const t = xmlParas(await z.file(n).async('string'), 'p', 't').join(' '); if (t.length > 20) out.push('Notes: ' + t); }
+  return out.join('\n\n');
+}
+function readPptLegacy(buf) {
+  // Best effort: pull UTF-16 and ASCII text runs out of the old binary format.
+  const b = new Uint8Array(buf), runs = [];
+  let cur = '';
+  for (let i = 0; i + 1 < b.length; i += 2) {
+    const c = b[i] | (b[i + 1] << 8);
+    if ((c >= 32 && c < 0x2000) || c === 13 || c === 10) cur += String.fromCharCode(c === 13 ? 10 : c);
+    else { if (cur.trim().length >= 12 && /[a-zA-Z]{3}/.test(cur)) runs.push(cur.trim()); cur = ''; }
+  }
+  const t = [...new Set(runs)].join('\n');
+  if (t.length < 150) throw new Error('Could not read this old .ppt file. Save it as .pptx in PowerPoint and upload again.');
+  return t;
+}
+async function extract(file) {
+  const e = ext(file.name), buf = await file.arrayBuffer();
+  if (e === 'pdf') return readPdf(buf);
+  if (e === 'docx') return readDocx(buf);
+  if (e === 'pptx' || e === 'pptm') return readPptx(buf);
+  if (e === 'ppt') return readPptLegacy(buf);
+  if (e === 'txt' || e === 'md') return new TextDecoder().decode(buf);
+  throw new Error('Unsupported file type: .' + e);
+}
+const IMG = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const b64 = buf => { const u = new Uint8Array(buf); let r = ''; for (let i = 0; i < u.length; i += 32768) r += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(r); };
+async function addFiles(list) {
+  S.err = ''; S.busy = true; home();
+  for (const f of list) {
+    try {
+      const e = ext(f.name);
+      if (IMG[e] || (e === 'pdf' && f.size > 14e6)) { if (!IMG[e] || f.size > 14e6) throw new Error('Max 14 MB'); S.files.push({ name: f.name, text: '', inline: { mime: IMG[e], data: b64(await f.arrayBuffer()) } }); continue; }
+      const text = (await extract(f)).replace(/[ \t]+/g, ' ').trim();
+      if (text.length < 80) {
+        if (e === 'pdf') { S.files.push({ name: f.name, text: '', inline: { mime: 'application/pdf', data: b64(await f.arrayBuffer()) } }); continue; }
+        throw new Error(t('notext'));
+      }
+      S.files.push({ name: f.name, text });
+    } catch (err) { S.err = f.name + ': ' + (err.message || err); }
+  }
+  S.busy = false; home();
+}
+
+/* ---------- languages ---------- */
+const LN = { en: 'English', sk: 'Slovenčina', de: 'Deutsch', ru: 'Русский' };
+const LNAME = { en: 'English', sk: 'Slovak', de: 'German', ru: 'Russian' };
+const I18N = {
+en: { sub: 'Upload your notes, slides or readings. Get a quiz or a writing test built from them.', drop: 'Drop files here or tap to choose', dropBusy: 'Reading files…', dropSmall: 'PDF, Word (.docx), PowerPoint (.pptx, .pptm, .ppt), or text', chars: 'chars', remove: 'remove', long: 'Long input: only the first {n} characters will be used.', quiz: 'Quiz', quizD: 'Multiple choice', writing: 'Writing test', writingD: 'Written answers + AI feedback', nq: 'Number of questions', np: 'Number of prompts', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', gen: 'Generate', lang: 'Language', makingQ: 'Writing your quiz…', makingP: 'Writing your prompts…', qOf: 'Question {i} of {n}', pOf: 'Prompt {i} of {n}', ok: 'Correct. ', no: 'Not quite. ', done: 'Done', res: '{s} / {n} correct ({p}%)', r1: 'Strong grasp of this material.', r2: 'Decent start. Review the explanations and try again.', r3: 'Worth another pass through the source.', retake: 'Retake', newQuiz: 'New quiz', change: 'Change files', next: 'Next', seeRes: 'See results', wsub: 'Answer each prompt, then ask for feedback against a rubric.', ph: 'Write your answer here…', words: 'words', fb: 'Get feedback', grading: 'Grading…', fbAgain: 'Get feedback again', more: 'Write a little more first.', score: 'Score', str: 'Strengths', imp: 'To improve', newP: 'New prompts', nof: 'Nothing came back. Please try again.', unavail: 'AI is not available here. Open this page from claude.ai while signed in.', badreply: 'The AI reply was not usable. Please try again.', notext: 'Almost no readable text found (scanned or image-only files are not supported)' },
+sk: { sub: 'Nahraj poznámky, prezentácie alebo texty. Vytvorím z nich kvíz alebo písomný test.', drop: 'Presuň súbory sem alebo ťukni na výber', dropBusy: 'Čítam súbory…', dropSmall: 'PDF, Word (.docx), PowerPoint (.pptx, .pptm, .ppt) alebo text', chars: 'znakov', remove: 'odstrániť', long: 'Dlhý vstup: použije sa len prvých {n} znakov.', quiz: 'Kvíz', quizD: 'Výber z možností', writing: 'Písomný test', writingD: 'Písomné odpovede + spätná väzba od AI', nq: 'Počet otázok', np: 'Počet úloh', diff: 'Náročnosť', easy: 'Ľahká', medium: 'Stredná', hard: 'Ťažká', gen: 'Vytvoriť', lang: 'Jazyk', makingQ: 'Pripravujem kvíz…', makingP: 'Pripravujem úlohy…', qOf: 'Otázka {i} z {n}', pOf: 'Úloha {i} z {n}', ok: 'Správne. ', no: 'Nie celkom. ', done: 'Hotovo', res: '{s} / {n} správne ({p} %)', r1: 'Látku ovládaš výborne.', r2: 'Dobrý začiatok. Prejdi si vysvetlenia a skús znova.', r3: 'Oplatí sa látku prejsť ešte raz.', retake: 'Skúsiť znova', newQuiz: 'Nový kvíz', change: 'Zmeniť súbory', next: 'Ďalej', seeRes: 'Zobraziť výsledky', wsub: 'Odpovedz na každú úlohu a potom si vyžiadaj spätnú väzbu podľa kritérií.', ph: 'Sem napíš odpoveď…', words: 'slov', fb: 'Získať spätnú väzbu', grading: 'Hodnotím…', fbAgain: 'Získať spätnú väzbu znova', more: 'Napíš najprv trochu viac.', score: 'Skóre', str: 'Silné stránky', imp: 'Čo zlepšiť', newP: 'Nové úlohy', nof: 'Nepodarilo sa vytvoriť test. Skús to znova.', unavail: 'AI tu nie je dostupná. Otvor stránku na claude.ai po prihlásení.', badreply: 'Odpoveď AI nebola použiteľná. Skús to znova.', notext: 'Súbor neobsahuje takmer žiadny čitateľný text (skenované súbory a obrázky nie sú podporované)' },
+de: { sub: 'Lade Notizen, Folien oder Texte hoch. Daraus entsteht ein Quiz oder ein schriftlicher Test.', drop: 'Dateien hierher ziehen oder tippen zum Auswählen', dropBusy: 'Dateien werden gelesen…', dropSmall: 'PDF, Word (.docx), PowerPoint (.pptx, .pptm, .ppt) oder Text', chars: 'Zeichen', remove: 'entfernen', long: 'Langer Text: Es werden nur die ersten {n} Zeichen verwendet.', quiz: 'Quiz', quizD: 'Multiple Choice', writing: 'Schriftlicher Test', writingD: 'Schriftliche Antworten + KI-Feedback', nq: 'Anzahl der Fragen', np: 'Anzahl der Aufgaben', diff: 'Schwierigkeit', easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', gen: 'Erstellen', lang: 'Sprache', makingQ: 'Quiz wird erstellt…', makingP: 'Aufgaben werden erstellt…', qOf: 'Frage {i} von {n}', pOf: 'Aufgabe {i} von {n}', ok: 'Richtig. ', no: 'Nicht ganz. ', done: 'Fertig', res: '{s} / {n} richtig ({p} %)', r1: 'Du beherrschst den Stoff sehr gut.', r2: 'Ein guter Anfang. Lies die Erklärungen und versuche es noch einmal.', r3: 'Es lohnt sich, den Stoff noch einmal durchzugehen.', retake: 'Wiederholen', newQuiz: 'Neues Quiz', change: 'Dateien ändern', next: 'Weiter', seeRes: 'Ergebnis anzeigen', wsub: 'Beantworte jede Aufgabe und fordere dann Feedback anhand der Kriterien an.', ph: 'Schreibe hier deine Antwort…', words: 'Wörter', fb: 'Feedback erhalten', grading: 'Wird bewertet…', fbAgain: 'Erneut Feedback erhalten', more: 'Schreibe zuerst etwas mehr.', score: 'Punkte', str: 'Stärken', imp: 'Verbesserungen', newP: 'Neue Aufgaben', nof: 'Der Test konnte nicht erstellt werden. Bitte erneut versuchen.', unavail: 'KI ist hier nicht verfügbar. Öffne die Seite auf claude.ai, während du angemeldet bist.', badreply: 'Die KI-Antwort war nicht verwendbar. Bitte erneut versuchen.', notext: 'Kaum lesbarer Text gefunden (gescannte oder reine Bilddateien werden nicht unterstützt)' },
+ru: { sub: 'Загрузите конспекты, презентации или тексты. Из них получится тест или письменная работа.', drop: 'Перетащите файлы сюда или нажмите для выбора', dropBusy: 'Читаю файлы…', dropSmall: 'PDF, Word (.docx), PowerPoint (.pptx, .pptm, .ppt) или текст', chars: 'символов', remove: 'удалить', long: 'Длинный текст: будут использованы только первые {n} символов.', quiz: 'Тест', quizD: 'Выбор ответа', writing: 'Письменная работа', writingD: 'Письменные ответы + обратная связь от ИИ', nq: 'Количество вопросов', np: 'Количество заданий', diff: 'Сложность', easy: 'Лёгкая', medium: 'Средняя', hard: 'Сложная', gen: 'Создать', lang: 'Язык', makingQ: 'Готовлю тест…', makingP: 'Готовлю задания…', qOf: 'Вопрос {i} из {n}', pOf: 'Задание {i} из {n}', ok: 'Верно. ', no: 'Не совсем. ', done: 'Готово', res: 'Верно: {s} из {n} ({p} %)', r1: 'Вы отлично знаете материал.', r2: 'Хорошее начало. Прочитайте пояснения и попробуйте ещё раз.', r3: 'Стоит ещё раз пройти материал.', retake: 'Пройти заново', newQuiz: 'Новый тест', change: 'Сменить файлы', next: 'Далее', seeRes: 'Показать результат', wsub: 'Ответьте на каждое задание, затем запросите обратную связь по критериям.', ph: 'Напишите ответ здесь…', words: 'слов', fb: 'Получить обратную связь', grading: 'Оцениваю…', fbAgain: 'Получить обратную связь снова', more: 'Сначала напишите чуть больше.', score: 'Оценка', str: 'Сильные стороны', imp: 'Что улучшить', newP: 'Новые задания', nof: 'Не удалось создать тест. Попробуйте ещё раз.', unavail: 'ИИ здесь недоступен. Откройте страницу на claude.ai после входа в аккаунт.', badreply: 'Ответ ИИ оказался непригодным. Попробуйте ещё раз.', notext: 'В файле почти нет читаемого текста (сканы и изображения не поддерживаются)' }
+};
+const TT = {
+  en: { lbl: 'Task type', mixed: 'Mixed', essay: 'Written answers', blanks: 'Fill in the blanks', problems: 'Problems and examples', sol: 'Show solution', blanksTag: 'Fill in the blanks', problemTag: 'Problem', writtenTag: 'Written answer' },
+  sk: { lbl: 'Typ úloh', mixed: 'Zmiešané', essay: 'Písomné odpovede', blanks: 'Doplňovačka', problems: 'Príklady na danú tému', sol: 'Zobraziť riešenie', blanksTag: 'Doplňovačka', problemTag: 'Príklad', writtenTag: 'Písomná odpoveď' },
+  de: { lbl: 'Aufgabentyp', mixed: 'Gemischt', essay: 'Schriftliche Antworten', blanks: 'Lückentext', problems: 'Aufgaben und Beispiele', sol: 'Lösung anzeigen', blanksTag: 'Lückentext', problemTag: 'Aufgabe', writtenTag: 'Schriftliche Antwort' },
+  ru: { lbl: 'Тип заданий', mixed: 'Смешанные', essay: 'Письменные ответы', blanks: 'Заполните пропуски', problems: 'Задачи и примеры', sol: 'Показать решение', blanksTag: 'Пропуски', problemTag: 'Задача', writtenTag: 'Письменный ответ' }
+};
+const X = {
+  check: ['Check answers', 'Skontrolovať', 'Prüfen', 'Проверить'],
+  retry: ['Retry mistakes', 'Opakovať chyby', 'Fehler wiederholen', 'Повторить ошибки'],
+  print: ['Print', 'Tlačiť', 'Drucken', 'Печать'],
+  link: ['Copy link', 'Kopírovať odkaz', 'Link kopieren', 'Копировать ссылку'],
+  copied: ['Link copied', 'Odkaz skopírovaný', 'Link kopiert', 'Ссылка скопирована'],
+  toolong: ['Too long for a link. Use Print and save as PDF instead.', 'Príliš dlhé na odkaz. Použi Tlačiť a ulož ako PDF.', 'Zu lang für einen Link. Nutze Drucken und speichere als PDF.', 'Слишком длинно для ссылки. Используйте печать и сохраните как PDF.'],
+  saved: ['Saved tests', 'Uložené testy', 'Gespeicherte Tests', 'Сохранённые тесты'],
+  open: ['Open', 'Otvoriť', 'Öffnen', 'Открыть'],
+  del: ['Delete', 'Zmazať', 'Löschen', 'Удалить'],
+  tf: ['True', 'Pravda', 'Wahr', 'Верно'],
+  tfF: ['False', 'Nepravda', 'Falsch', 'Неверно'],
+  qlbl: ['Question type', 'Typ otázok', 'Fragentyp', 'Тип вопросов'],
+  qmix: ['Mixed', 'Zmiešané', 'Gemischt', 'Смешанные'],
+  qmc: ['Multiple choice', 'Výber z možností', 'Multiple Choice', 'Выбор ответа'],
+  qtf: ['True / False', 'Pravda / Nepravda', 'Wahr / Falsch', 'Верно / Неверно'],
+  qma: ['Matching', 'Priraďovanie', 'Zuordnen', 'Сопоставление'],
+  scan: ['scan or image', 'sken alebo obrázok', 'Scan oder Bild', 'скан или изображение'],
+  imgs: ['photos and scans (Gemini key only)', 'fotky a skeny (iba s kľúčom Gemini)', 'Fotos und Scans (nur mit Gemini-Schlüssel)', 'фото и сканы (только с ключом Gemini)'],
+  site: ['Web address where you uploaded this page:', 'Webová adresa, kam si nahral túto stránku:', 'Webadresse, unter der du diese Seite hochgeladen hast:', 'Веб-адрес, где загружена эта страница:'],
+  short: ['Short link', 'Krátky odkaz', 'Kurzlink', 'Короткая ссылка'],
+  warn: ['This uploads the test to jsonblob.com, a free third-party service. Anyone with the link can read it. Continue?', 'Test sa nahrá na jsonblob.com, bezplatnú službu tretej strany. Ktokoľvek s odkazom si ho môže prečítať. Pokračovať?', 'Der Test wird auf jsonblob.com hochgeladen, einen kostenlosen Drittanbieter-Dienst. Jeder mit dem Link kann ihn lesen. Fortfahren?', 'Тест будет загружен на jsonblob.com, бесплатный сторонний сервис. Любой, у кого есть ссылка, сможет его прочитать. Продолжить?'],
+  failed: ['Could not create a short link. Use Copy link or Print instead.', 'Krátky odkaz sa nepodarilo vytvoriť. Použi Kopírovať odkaz alebo Tlačiť.', 'Kurzlink konnte nicht erstellt werden. Nutze Link kopieren oder Drucken.', 'Не удалось создать короткую ссылку. Используйте обычную ссылку или печать.'],
+  imgNeed: ['Scans and photos need the Gemini (API key) engine.', 'Skeny a fotky vyžadujú model Gemini (kľúč API).', 'Scans und Fotos benötigen das Gemini-Modell (API-Schlüssel).', 'Сканы и фото требуют модель Gemini (ключ API).']
+};
+const x = k => X[k][Object.keys(LN).indexOf(S.lang)];
+const ENG = { en: 'AI engine', sk: 'AI model', de: 'KI-Modell', ru: 'Модель ИИ' };
+const NANO_MSG = { en: 'Chrome’s built-in Gemini Nano is not available here. Use desktop Chrome with the Prompt API enabled (chrome://flags), or switch to Claude.', sk: 'Vstavaný Gemini Nano v Chrome tu nie je dostupný. Použi Chrome na počítači so zapnutým Prompt API (chrome://flags) alebo prepni na Claude.', de: 'Das integrierte Gemini Nano von Chrome ist hier nicht verfügbar. Nutze Chrome am Computer mit aktivierter Prompt API (chrome://flags) oder wechsle zu Claude.', ru: 'Встроенная модель Gemini Nano в Chrome здесь недоступна. Используйте Chrome на компьютере с включённым Prompt API (chrome://flags) или переключитесь на Claude.' };
+async function askNano(prompt) {
+  const LM = window.LanguageModel || (window.ai && window.ai.languageModel);
+  if (!LM) throw new Error(NANO_MSG[S.lang]);
+  let sess;
+  try {
+    if (LM.availability && (await LM.availability()) === 'unavailable') throw 0;
+    sess = await LM.create();
+  } catch (e) { throw new Error(NANO_MSG[S.lang]); }
+  try { return await sess.prompt(prompt); } finally { if (sess.destroy) sess.destroy(); }
+}
+const KT = {
+  en: ['Gemini API key', 'Free key at aistudio.google.com/api-keys. Stored only in this browser.', 'Model', 'Paste your Gemini API key first.'],
+  sk: ['Kľúč Gemini API', 'Bezplatný kľúč na aistudio.google.com/api-keys. Uložený iba v tomto prehliadači.', 'Model', 'Najprv vlož kľúč Gemini API.'],
+  de: ['Gemini-API-Schlüssel', 'Kostenloser Schlüssel unter aistudio.google.com/api-keys. Wird nur in diesem Browser gespeichert.', 'Modell', 'Füge zuerst deinen Gemini-API-Schlüssel ein.'],
+  ru: ['Ключ Gemini API', 'Бесплатный ключ: aistudio.google.com/api-keys. Хранится только в этом браузере.', 'Модель', 'Сначала вставьте ключ Gemini API.']
+};
+async function askGemini(prompt, withFiles = true) {
+  if (!S.key) throw new Error(KT[S.lang][3]);
+  const parts = [{ text: prompt }];
+  if (withFiles) S.files.forEach(f => f.inline && parts.push({ inline_data: { mime_type: f.inline.mime, data: f.inline.data } }));
+  let r;
+  try {
+    r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(S.model || 'gemini-3.5-flash') + ':generateContent?key=' + encodeURIComponent(S.key), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json' } }),
+      signal: AbortSignal.timeout(120000)
+    });
+  } catch (e) {
+    if (e && e.name === 'TimeoutError') throw new Error('Gemini took longer than 2 minutes. Try fewer questions, or a faster model such as a "flash-lite" one.');
+    throw new Error('Could not reach the Gemini API. Check your internet connection.');
+  }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    let msg = (d.error && d.error.message) || ('Gemini API error ' + r.status);
+    if (r.status === 429) { const ri = ((d.error && d.error.details) || []).find(x => x && x.retryDelay); msg = 'Rate limit reached' + (ri ? ' (try again in ' + ri.retryDelay + ')' : '') + '. ' + msg; }
+    throw new Error(msg);
+  }
+  const p = d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
+  if (!p) throw new Error('Gemini returned no text. Please try again.');
+  return p.map(x => x.text || '').join('');
+}
+function keyBox() {
+  const T = KT[S.lang];
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const key = h('input', { type: 'password', placeholder: 'AIza…', value: S.key, autocomplete: 'off', oninput: e => { S.key = e.target.value.trim(); save('qz-gkey', S.key); } });
+  const mod = h('input', { type: 'text', value: S.model, oninput: e => { S.model = e.target.value.trim(); save('qz-gmodel', S.model); } });
+  return h('div', { class: 'row' }, h('label', {}, T[0], key, h('div', { class: 'muted' }, T[1])), h('label', { style: 'max-width:220px' }, T[2], mod));
+}
+function t(k, v) { let s = (I18N[S.lang] || I18N.en)[k] || I18N.en[k] || k; for (const x in v || {}) s = s.replace('{' + x + '}', v[x]); return s; }
+function guessLang() {
+  try { const s = localStorage.getItem('qz-lang'); if (s && LN[s]) return s; } catch (e) {}
+  const n = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  return LN[n] ? n : 'en';
+}
+
+/* ---------- AI ---------- */
+async function ask(prompt, files = true) {
+  let x;
+  if (S.provider === 'gemini') x = await askGemini(prompt, files);
+  else if (S.provider === 'nano') x = await askNano(prompt);
+  else {
+    const sample = window.claude && await window.claude.use('sample');
+    if (!sample) throw new Error(t('unavail'));
+    x = (await sample(prompt, { cache: false })).text;
+  }
+  const a = x.indexOf('{'), b = x.lastIndexOf('}');
+  if (a < 0 || b < 0) throw new Error(t('badreply'));
+  try { return JSON.parse(x.slice(a, b + 1)); } catch (e) { throw new Error(t('badreply')); }
+}
+const WT = {
+  mixed: 'Mix three kinds of tasks in roughly equal numbers: "blanks" (a short passage with 3 to 5 gaps written as [[1]], [[2]] and so on inside the passage, which the student fills in), "problem" (a concrete worked example or calculation on the topic with specific given data, which the student solves showing the steps) and "written" (a short explanation in the student\u2019s own words).',
+  essay: 'Every task is of type "written": a short explanation or short essay in the student\u2019s own words.',
+  blanks: 'Every task is of type "blanks": a short passage with 3 to 5 gaps written as [[1]], [[2]] and so on inside the passage, which the student fills in.',
+  problems: 'Every task is of type "problem": a concrete worked example or calculation on the topic with specific given data (numbers, units or a concrete situation), which the student solves showing the steps.'
+};
+async function many(key, field, call) {
+  const BATCH = key === 'questions' ? 10 : 5, total = S.n;
+  const base = S.mode === 'quiz' ? t('makingQ') : t('makingP');
+  let all = [], title = '';
+  const t0 = Date.now();
+  const tick = setInterval(() => { const p = $('#prog'); if (p) p.textContent = base + ' ' + all.length + ' / ' + total + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)'; }, 1000);
+  while (all.length < total) {
+    const k = Math.min(BATCH, total - all.length);
+    const seen = all.length ? '\nThese are already written. Cover DIFFERENT parts of the document and do not repeat them:\n- ' + all.map(x => x[field]).join('\n- ') : '';
+    const p = $('#prog'); if (p && all.length) p.textContent = base + ' ' + all.length + ' / ' + total;
+    let d;
+    try { d = await call(k, seen); } catch (e) { if (all.length) break; clearInterval(tick); throw e; }
+    const items = d[key] || [];
+    if (!items.length) break;
+    title = title || d.title;
+    all = all.concat(items);
+  }
+  clearInterval(tick);
+  return { title, [key]: all.slice(0, total) };
+}
+const QT = {
+  mixed: 'Use a mix of three types in roughly 3:2:1 proportion: "mc" (multiple choice with 4 options), "tf" (a clear true/false statement) and "match" (exactly 4 term-definition pairs on one theme, with "q" as the instruction).',
+  mc: 'Every question is type "mc" (multiple choice with 4 options).',
+  tf: 'Every question is type "tf": a clear statement that is either true or false (about half true).',
+  match: 'Every question is type "match": exactly 4 term-definition pairs on one theme, with "q" as the instruction.'
+};
+async function generate() {
+  if (S.files.some(f => f.inline) && S.provider !== 'gemini') { S.err = x('imgNeed'); return home(); }
+  const src = alltext() + (S.files.some(f => f.inline) ? '\n(More of the document is attached as images or a PDF. Use it too.)' : '');
+  const lang = `Write ALL text you produce (questions, options, explanations, prompts, guidance, rubric, title) in ${LNAME[S.lang]}, translating from the document if needed.`;
+  show(h('div', { class: 'card', style: 'text-align:center' }, h('div', { class: 'spin' }), h('p', { id: 'prog' }, S.mode === 'quiz' ? t('makingQ') : t('makingP'))));
+  try {
+    if (S.mode === 'quiz') {
+      const d = await many('questions', 'q', (k, seen) => ask(`Create a ${S.diff}-difficulty quiz of exactly ${k} questions based ONLY on the document below. Test understanding, not trivia. ${QT[S.qtype] || QT.mixed} ${lang}
+Reply with JSON only: {"title":string,"questions":[{"type":"mc"|"tf"|"match","q":string,"options":[4 strings] (mc only),"answer":0-3 for mc or true|false for tf,"pairs":[{"term":string,"definition":string}] (match only),"explain":string}]}
+Vary the position of the correct answer.${seen}
+
+DOCUMENT:
+${src}`));
+      if (!d.questions || !d.questions.length) throw new Error(t('nof'));
+      keep(d, 'quiz'); quiz(d);
+    } else {
+      const d = await many('prompts', 'prompt', (k, seen) => ask(`Create a ${S.diff}-difficulty writing test of exactly ${k} prompts based ONLY on the document below. ${WT[S.wtype] || WT.mixed} ${lang}
+Reply with JSON only: {"title":string,"prompts":[{"type":"blanks"|"problem"|"written","prompt":string (for blanks: the passage text with gaps written as [[1]], [[2]], ...; each gap hides a key term, number or short phrase of at most 3 words),"answers":[string] (blanks only: the correct text for each gap in order; separate acceptable alternatives with |),"guidance":string (short hint on how to answer),"solution":string (for blanks: the correct answers as "1) ... 2) ..."; otherwise the full model solution),"rubric":[string,string,string]}]}${seen}
+
+DOCUMENT:
+${src}`));
+      if (!d.prompts || !d.prompts.length) throw new Error(t('nof'));
+      keep(d, 'writing'); writing(d);
+    }
+  } catch (e) { S.err = e.message || String(e); home(); }
+}
+
+/* ---------- screens ---------- */
+function home() {
+  document.documentElement.lang = S.lang;
+  const input = h('input', { type: 'file', multiple: '', accept: '.pdf,.docx,.pptx,.pptm,.ppt,.txt,.md,.png,.jpg,.jpeg,.webp', style: 'display:none', onchange: e => addFiles([...e.target.files]) });
+  const drop = h('div', { class: 'drop', onclick: () => input.click(), ondragover: e => { e.preventDefault(); drop.classList.add('on'); }, ondragleave: () => drop.classList.remove('on'), ondrop: e => { e.preventDefault(); drop.classList.remove('on'); addFiles([...e.dataTransfer.files]); } },
+    h('strong', {}, S.busy ? t('dropBusy') : t('drop')), h('small', {}, t('dropSmall') + ', ' + x('imgs')), input);
+  const sel = (key, opts) => { const s = h('select', { onchange: e => S[key] = key === 'n' ? +e.target.value : e.target.value }, opts.map(([v, l]) => h('option', { value: v }, l))); s.value = S[key]; return s; };
+  const seg = (v, l, d) => h('button', { class: S.mode === v ? 'sel' : '', onclick: () => { S.mode = v; home(); } }, h('div', {}, h('strong', {}, l)), h('div', { class: 'muted' }, d));
+  const total = S.files.reduce((a, f) => a + f.text.length, 0);
+  const langSel = h('select', { style: 'width:auto;margin:0', onchange: e => { S.lang = e.target.value; try { localStorage.setItem('qz-lang', S.lang); } catch (x) {} home(); } }, Object.entries(LN).map(([v, l]) => h('option', { value: v }, l)));
+  langSel.value = S.lang;
+  show(
+    h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px' }, h('h1', {}, 'Quizzer'), h('label', { class: 'muted' }, t('lang') + ': ', langSel)),
+    h('p', { class: 'sub' }, t('sub')),
+    drop,
+    S.err && h('div', { class: 'err' }, S.err),
+    S.files.length ? h('div', { class: 'card', style: 'margin-top:16px' },
+      S.files.map((f, i) => h('div', { class: 'file' }, h('span', {}, f.name), h('span', { class: 'muted' }, (f.inline && !f.text ? x('scan') : f.text.length.toLocaleString() + ' ' + t('chars')) + ' ', h('a', { href: '#', onclick: e => { e.preventDefault(); S.files.splice(i, 1); home(); } }, t('remove'))))),
+      total > MAX_CHARS && h('p', { class: 'muted' }, t('long', { n: MAX_CHARS.toLocaleString() }))) : null,
+    S.files.length ? h('div', { class: 'card' },
+      h('div', { class: 'seg' }, seg('quiz', t('quiz'), t('quizD')), seg('writing', t('writing'), t('writingD'))),
+      h('div', { class: 'row' },
+        S.mode === 'quiz' && h('label', {}, x('qlbl'), sel('qtype', [['mixed', x('qmix')], ['mc', x('qmc')], ['tf', x('qtf')], ['match', x('qma')]])),
+        S.mode === 'writing' && h('label', {}, TT[S.lang].lbl, sel('wtype', [['mixed', TT[S.lang].mixed], ['essay', TT[S.lang].essay], ['blanks', TT[S.lang].blanks], ['problems', TT[S.lang].problems]])),
+        h('label', {}, S.mode === 'quiz' ? t('nq') : t('np'), sel('n', [3, 5, 8, 10, 15, 20, 25, 30, 40, 50].map(x => [x, x]))),
+        h('label', {}, t('diff'), sel('diff', [['easy', t('easy')], ['medium', t('medium')], ['hard', t('hard')]])),
+        h('label', {}, ENG[S.lang], sel('provider', [['gemini', 'Gemini (API key)'], ['claude', 'Claude (claude.ai only)'], ['nano', 'Gemini Nano (Chrome)']]))),
+      S.provider === 'gemini' && keyBox(), h('button', { class: 'pri', style: 'width:100%', onclick: generate }, t('gen'))) : null,
+    savedCard());
+}
+
+const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const okGap = (val, ans) => { const v = norm(val); return !!v && String(ans).split('|').some(a => norm(a) === v); };
+function lib() { try { return JSON.parse(localStorage.getItem('qz-lib') || '[]'); } catch (e) { return []; } }
+function setLib(a) { try { localStorage.setItem('qz-lib', JSON.stringify(a.slice(0, 30))); } catch (e) {} }
+function keep(d, kind) { setLib([{ id: Date.now(), kind, title: d.title || '', date: new Date().toLocaleDateString(), d }, ...lib()]); }
+function savedCard() {
+  const a = lib(); if (!a.length) return null;
+  const link = (label, fn) => h('a', { href: '#', onclick: e => { e.preventDefault(); fn(); } }, label);
+  return h('div', { class: 'card' }, h('h2', {}, x('saved')), a.map(it => h('div', { class: 'file', style: 'flex-wrap:wrap' },
+    h('span', {}, (it.title || (it.kind === 'quiz' ? t('quiz') : t('writing'))) + ' (' + (it.d.questions || it.d.prompts).length + ', ' + it.date + ')'),
+    h('span', { style: 'display:flex;gap:12px' }, link(x('open'), () => it.kind === 'quiz' ? quiz(it.d) : writing(it.d)), link(x('print'), () => printTest(it.kind, it.d)), link(x('del'), () => { setLib(lib().filter(z => z.id !== it.id)); home(); })))));
+}
+async function pack(kind, d) {
+  const buf = new Uint8Array(await new Response(new Blob([JSON.stringify({ k: kind, d })]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  return btoa(Array.from(buf, c => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function unpack(str) {
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/')), buf = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+async function openShared() {
+  const m = location.hash.match(/^#q=(.+)$/), sh = location.hash.match(/^#s=([\w-]{6,64})$/);
+  if (!m && !sh) return;
+  try {
+    let o;
+    if (m) o = await unpack(m[1]);
+    else { const r = await fetch('https://jsonblob.com/api/jsonBlob/' + sh[1], { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('x'); o = await r.json(); }
+    o.k === 'quiz' ? quiz(o.d) : writing(o.d);
+  } catch (e) {}
+}
+async function copyText(txt) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(txt); return true; } } catch (e) {}
+  const ta = h('textarea', { style: 'position:fixed;top:0;left:0;opacity:0' }); ta.value = txt; document.body.append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove(); return ok;
+}
+function siteBase() {
+  if (/^https?:$/.test(location.protocol)) return location.href.split('#')[0];
+  let saved = ''; try { saved = localStorage.getItem('qz-site') || ''; } catch (e) {}
+  const b = (prompt(x('site'), saved || 'http://bubu.run.place/') || '').trim();
+  if (!/^https?:\/\//.test(b)) return null;
+  try { localStorage.setItem('qz-site', b); } catch (e) {}
+  return b.split('#')[0];
+}
+async function giveLink(url, msg) {
+  if (await copyText(url)) msg.textContent = x('copied');
+  else { const box = h('input', { type: 'text', readonly: '', value: url, style: 'width:260px;margin:0', onfocus: e => e.target.select() }); msg.replaceChildren(box); box.focus(); }
+}
+function shareBar(kind, d) {
+  const msg = h('span', { class: 'muted' });
+  return h('div', { class: 'row', style: 'align-items:center' }, h('button', { onclick: () => printTest(kind, d) }, x('print')),
+    h('button', { onclick: async () => {
+      try { const base = siteBase(); if (!base) { msg.textContent = x('site'); return; } const url = base + '#q=' + await pack(kind, d); if (url.length > 30000) { msg.textContent = x('toolong'); return; } await giveLink(url, msg); } catch (e) { msg.textContent = String(e.message || e); }
+    } }, x('link')),
+    h('button', { onclick: async () => {
+      if (!confirm(x('warn'))) return;
+      try {
+        const base = siteBase(); if (!base) { msg.textContent = x('site'); return; }
+        msg.textContent = '\u2026';
+        const r = await fetch('https://jsonblob.com/api/jsonBlob', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ k: kind, d }), signal: AbortSignal.timeout(20000) });
+        const id = (r.headers.get('Location') || '').split('/').pop();
+        if (!r.ok || !/^[\w-]{6,64}$/.test(id)) throw new Error('no id');
+        await giveLink(base + '#s=' + id, msg);
+      } catch (e) { msg.textContent = x('failed'); }
+    } }, x('short')), msg);
+}
+function printTest(kind, d) {
+  const L = 'abcd', key = [], GAP = /\[\[\d+\]\]|\(\d+\)\s*_{2,}|_{3,}/g;
+  const items = (kind === 'quiz' ? d.questions : d.prompts).map((q, i) => {
+    const n = (i + 1) + '. ', box = { style: 'margin:12px 0;white-space:pre-wrap' };
+    if (kind === 'quiz') {
+      if (q.type === 'tf') { const a = q.answer === true || String(q.answer) === 'true'; key.push(n + x(a ? 'tf' : 'tfF') + '. ' + (q.explain || '')); return h('div', box, n + q.q, h('div', {}, '\u2610 ' + x('tf') + '     \u2610 ' + x('tfF'))); }
+      if (q.type === 'match') { const defs = shuffle(q.pairs.map(p => p.definition)); key.push(n + q.pairs.map(p => p.term + ' = ' + L[defs.indexOf(p.definition)].toUpperCase()).join('; ')); return h('div', box, n + q.q, q.pairs.map(p => h('div', {}, p.term + '  \u2192  ____')), defs.map((df, k) => h('div', {}, L[k].toUpperCase() + ') ' + df))); }
+      key.push(n + L[q.answer].toUpperCase() + ') ' + q.options[q.answer] + '. ' + (q.explain || '')); return h('div', box, n + q.q, q.options.map((o, k) => h('div', {}, L[k] + ') ' + o)));
+    }
+    key.push(n + String(q.solution || ''));
+    return h('div', box, n + String(q.prompt).replace(GAP, '________'), q.type === 'blanks' ? '' : [h('div', { class: 'ln' }), h('div', { class: 'ln' }), h('div', { class: 'ln' })]);
+  });
+  $('#printarea').replaceChildren(...[h('h1', { style: 'font-size:22pt' }, d.title || 'Quizzer'), items, h('div', { class: 'pg' }, h('h2', {}, '\u2713'), key.map(k => h('div', { style: 'margin:6px 0;white-space:pre-wrap' }, k)))].flat());
+  window.print();
+}
+
+function quiz(d) {
+  let i = 0, score = 0, wrong = [];
+  const qs = d.questions;
+  function render() {
+    if (i >= qs.length) {
+      const pct = Math.round(100 * score / qs.length);
+      return show(h('h1', {}, t('done')), h('div', { class: 'card' }, h('div', { class: 'mark big' }, score + '/' + qs.length), h('h2', {}, t('res', { s: score, n: qs.length, p: pct })),
+        h('p', {}, pct >= 80 ? t('r1') : pct >= 50 ? t('r2') : t('r3')),
+        h('div', { class: 'row' }, h('button', { class: 'pri', onclick: () => { i = 0; score = 0; wrong = []; render(); } }, t('retake')),
+          wrong.length ? h('button', { onclick: () => quiz({ title: d.title, questions: wrong }) }, x('retry') + ' (' + wrong.length + ')') : '',
+          h('button', { onclick: generate }, t('newQuiz')), h('button', { onclick: home }, t('change'))), shareBar('quiz', d)));
+    }
+    const q = qs[i]; let done = false;
+    const fb = h('div'), next = h('button', { class: 'pri', style: 'display:none;margin-top:8px', onclick: () => { i++; render(); } }, i === qs.length - 1 ? t('seeRes') : t('next'));
+    const reveal = (ok, extra) => { if (done) return false; done = true; if (ok) score++; else wrong.push(q); fb.replaceChildren(h('div', { class: 'fb' }, h('strong', {}, ok ? t('ok') : t('no')), extra || '', q.explain || '')); next.style.display = ''; return true; };
+    let body;
+    if (q.type === 'tf') {
+      const ans = q.answer === true || String(q.answer).toLowerCase() === 'true';
+      const btns = [true, false].map(v => h('button', { class: 'opt', onclick: () => { if (!reveal(v === ans)) return; btns.forEach((b, j) => { if ((j === 0) === ans) b.classList.add('good'); else if ((j === 0) === v) b.classList.add('bad'); }); } }, h('span', {}, x(v ? 'tf' : 'tfF'))));
+      body = btns;
+    } else if (q.type === 'match') {
+      const defs = shuffle(q.pairs.map(p => p.definition));
+      const rows = q.pairs.map(p => { const s = h('select', {}, h('option', { value: '' }, '\u2013'), defs.map(dd => h('option', { value: dd }, dd))); return { p, s, r: h('div', { class: 'mrow' }, h('span', {}, p.term), s) }; });
+      const chk = h('button', { class: 'pri', onclick: () => { let all = true; rows.forEach(o => { const ok = o.s.value === o.p.definition; all = all && ok; o.r.classList.add(ok ? 'good' : 'bad'); o.s.disabled = true; if (!ok) o.r.append(h('div', { class: 'fix' }, o.p.definition)); }); chk.style.display = 'none'; reveal(all); } }, x('check'));
+      body = [rows.map(o => o.r), chk];
+    } else {
+      const btns = q.options.map((o, k) => h('button', { class: 'opt', onclick: () => { if (!reveal(k === q.answer)) return; btns.forEach((b, j) => { if (j === q.answer) b.classList.add('good'); else if (j === k) b.classList.add('bad'); }); } }, h('span', { class: 'ltr' }, 'ABCD'[k]), h('span', {}, o)));
+      body = btns;
+    }
+    show(h('div', { class: 'qhead' }, h('span', {}, d.title || t('quiz')), h('span', {}, t('qOf', { i: i + 1, n: qs.length }))),
+      h('div', { class: 'bar' }, h('i', { style: 'width:' + (100 * i / qs.length) + '%' })),
+      h('div', { class: 'card' }, h('h2', {}, q.q), body, fb, next));
+  }
+  render();
+}
+
+function writing(d) {
+  const cards = d.prompts.map((p, i) => {
+    const GAP = /\[\[\d+\]\]|\(\d+\)\s*_{2,}|_{3,}/g;
+    const parts = p.type === 'blanks' ? String(p.prompt).split(GAP) : [String(p.prompt)];
+    const inline = parts.length > 1, gaps = [];
+    const ta = h('textarea', { placeholder: t('ph') });
+    const getAns = () => inline ? gaps.map((g, k) => (k + 1) + ') ' + g.value.trim()).join('\n') : ta.value;
+    const filled = () => inline ? gaps.some(g => g.value.trim()) : ta.value.trim().length >= 10;
+    const ansList = inline ? (Array.isArray(p.answers) && p.answers.length ? p.answers.map(String) : String(p.solution || '').split(/\s*\d+\)\s*/).filter(Boolean)) : [];
+    const passage = inline
+      ? h('div', { class: 'task passage' }, parts.flatMap((txt, k) => {
+          if (k === parts.length - 1) return [txt];
+          const g = h('input', { type: 'text', class: 'gap', placeholder: String(k + 1), autocomplete: 'off', spellcheck: 'false' });
+          gaps.push(g); return [txt, g];
+        }))
+      : h('div', { class: 'task' }, p.prompt);
+    const wc = h('span', { class: 'muted' }, '0 ' + t('words'));
+    ta.oninput = () => wc.textContent = (ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0) + ' ' + t('words');
+    const out = h('div');
+    const btn = h('button', { class: 'pri', onclick: async () => {
+      if (!filled()) { out.replaceChildren(h('div', { class: 'err' }, t('more'))); return; }
+      if (inline && ansList.length) {
+        let c = 0;
+        gaps.forEach((g, k) => { const ok = okGap(g.value, ansList[k] || ''); if (ok) c++; g.classList.add(ok ? 'good' : 'bad'); g.disabled = true; if (!ok && ansList[k]) g.after(h('span', { class: 'fix' }, '(' + String(ansList[k]).split('|')[0] + ')')); });
+        out.replaceChildren(h('div', { class: 'fb' }, h('strong', {}, c + ' / ' + gaps.length))); btn.disabled = true; return;
+      }
+      btn.disabled = true; btn.textContent = t('grading'); out.replaceChildren();
+      try {
+        const r = await ask(`You are a fair, encouraging teacher. Grade the student's answer to the prompt using the rubric and the source excerpt. Reply with JSON only: {"score":0-10 integer,"summary":string,"strengths":[string],"improvements":[string]}. Write the summary, strengths and improvements in ${LNAME[S.lang]}.
+PROMPT: ${p.prompt}
+MODEL SOLUTION (wording may differ, substance must match): ${p.solution || 'n/a'}
+RUBRIC: ${(p.rubric || []).join('; ')}
+SOURCE EXCERPT: ${alltext().slice(0, 12000)}
+STUDENT ANSWER: ${getAns()}`, false);
+        const list = a => h('ul', {}, (a || []).map(x => h('li', {}, x)));
+        out.replaceChildren(h('div', { class: 'fb' }, h('div', { class: 'grade' }, h('span', { class: 'mark' }, r.score + '/10'), h('span', { class: 'muted' }, t('score'))), h('p', {}, r.summary),
+          h('strong', {}, t('str')), list(r.strengths), h('div', { style: 'height:8px' }), h('strong', {}, t('imp')), list(r.improvements)));
+      } catch (e) { out.replaceChildren(h('div', { class: 'err' }, e.message || String(e))); }
+      btn.disabled = false; btn.textContent = t('fbAgain');
+    } }, inline && ansList.length ? x('check') : t('fb'));
+    const tagKey = { blanks: 'blanksTag', problem: 'problemTag' }[p.type] || 'writtenTag';
+    const solBox = h('div');
+    const solBtn = h('button', { onclick: () => { solBox.replaceChildren(h('div', { class: 'fb', style: 'white-space:pre-wrap' }, h('strong', {}, TT[S.lang].sol + ': '), String(p.solution || ''))); solBtn.style.display = 'none'; } }, TT[S.lang].sol);
+    return h('div', { class: 'card' }, h('div', { class: 'qhead' }, h('span', {}, t('pOf', { i: i + 1, n: d.prompts.length })), h('span', { class: 'tag' }, TT[S.lang][tagKey])),
+      passage, h('p', { class: 'muted' }, p.guidance), inline ? '' : ta, h('div', { class: 'row', style: 'align-items:center' }, btn, solBtn, inline ? '' : wc), out, solBox);
+  });
+  show(h('h1', {}, d.title || t('writing')), h('p', { class: 'sub' }, t('wsub')), cards,
+    h('div', { class: 'row' }, h('button', { onclick: generate }, t('newP')), h('button', { onclick: home }, t('change'))), shareBar('writing', d));
+}
+
+S.lang = guessLang();
+try { S.key = localStorage.getItem('qz-gkey') || ''; S.model = localStorage.getItem('qz-gmodel') || S.model; } catch (e) {}
+home();
+openShared();
+window.addEventListener('hashchange', openShared);
+</script>
+</body>
+</html>
