@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>try{var th=localStorage.getItem('qz-theme');if(th)document.documentElement.dataset.theme=th}catch(e){}</script>
+<title>Quizzer: turn any document into a test</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;600;800&family=Caveat:wght@700&family=Newsreader:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f2f6f8;--grid:#dbe6ed;--sheet:#fff;--ink:#17233b;--muted:#5b6a82;--line:#c8d5df;--accent:#2447d6;--accent-fg:#fff;--hi:#ffe66d;--hi-fg:#17233b;--good:#17794f;--goodbg:#dff3e8;--bad:#c42b45;--badbg:#fde8ec;--red:#d62f45;
+--sans:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:Newsreader,Georgia,"Times New Roman",serif;--hand:Caveat,"Segoe Print","Bradley Hand",cursive;
+color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0f1826;--grid:#1a2739;--sheet:#172234;--ink:#e8eef7;--muted:#9aa9bf;--line:#2c3b52;--accent:#8fb0ff;--accent-fg:#0d1730;--hi:#f2d544;--hi-fg:#15203a;--good:#6fd39b;--goodbg:#143426;--bad:#ff8fa0;--badbg:#3a1a22;--red:#ff7a8c;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#0f1826;--grid:#1a2739;--sheet:#172234;--ink:#e8eef7;--muted:#9aa9bf;--line:#2c3b52;--accent:#8fb0ff;--accent-fg:#0d1730;--hi:#f2d544;--hi-fg:#15203a;--good:#6fd39b;--goodbg:#143426;--bad:#ff8fa0;--badbg:#3a1a22;--red:#ff7a8c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background-color:var(--paper);background-image:linear-gradient(135deg,color-mix(in srgb,var(--accent) 16%,var(--paper)),var(--paper) 45%,color-mix(in srgb,var(--hi) 24%,var(--paper)));background-attachment:fixed;color:var(--ink);font:16px/1.55 var(--sans)}
+main{max-width:760px;margin:0 auto;padding:38px 18px 80px;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.card.bottom{margin-top:auto}
+h1{font:800 clamp(36px,8vw,56px)/1 var(--sans);letter-spacing:-.03em;margin:0}
+h2{font:600 22px/1.35 var(--serif);margin:0 0 12px}
+p.sub{color:var(--muted);margin:12px 0 28px;max-width:46ch;font-size:18px}
+a{color:var(--accent)}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:8px;padding:22px;margin-bottom:18px}
+.drop{border:2px dashed var(--line);border-radius:8px;padding:36px 16px;text-align:center;cursor:pointer;background:var(--sheet);transition:border-color .15s,background .15s}
+.drop strong{font-size:19px;font-weight:600}
+.drop.on,.drop:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--sheet))}
+.drop small{display:block;color:var(--muted);margin-top:8px;font-size:14px}
+.row{display:flex;gap:14px;flex-wrap:wrap;margin:14px 0}
+.row>label{flex:1;min-width:150px;font-size:14px;color:var(--muted);font-weight:500}
+select,textarea,input[type=text],input[type=password]{width:100%;font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-top:5px}
+textarea{min-height:150px;resize:vertical;font-family:var(--serif);font-size:18px;line-height:1.6}
+input.gap{width:150px;display:inline-block;margin:0 5px;padding:0 6px 2px;border:0;border-bottom:2px solid var(--accent);border-radius:0;background:transparent;font:600 19px/1.4 var(--sans);color:var(--accent);text-align:center}
+input.gap:focus-visible{outline:none;background:color-mix(in srgb,var(--hi) 55%,transparent)}
+button{font:600 15px/1.2 var(--sans);cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);padding:11px 18px;transition:transform .08s,border-color .15s}
+button:hover:not(:disabled):not(.good):not(.bad){border-color:var(--accent)}
+button:active:not(:disabled){transform:translateY(1px)}
+button.pri{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.seg{display:flex;gap:10px;margin-bottom:8px}
+.seg button{flex:1;padding:14px 16px;text-align:left}
+.seg button.sel{background:var(--hi);color:var(--hi-fg);border-color:var(--hi)}
+.seg button.sel .muted{color:inherit;opacity:.75}
+.opt{display:flex;gap:14px;align-items:baseline;width:100%;text-align:left;margin:10px 0;padding:14px 16px;font:500 18px/1.45 var(--serif)}
+.opt .ltr{font:700 17px var(--sans);color:var(--accent);min-width:1.1em}
+.opt.good{background:var(--goodbg);border-color:var(--good)}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}
+.opt.good .ltr{color:var(--good)}
+.opt.bad .ltr{color:var(--bad)}
+.file{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:8px 0;border-bottom:1px solid var(--line)}
+.file:last-child{border-bottom:0}
+.muted{color:var(--muted);font-size:14px}
+.err{background:var(--badbg);color:var(--bad);border-left:4px solid var(--bad);border-radius:6px;padding:12px 14px;margin:14px 0}
+.fb{background:var(--paper);border-left:4px solid var(--accent);border-radius:6px;padding:14px 16px;margin-top:14px}
+.bar{height:8px;background:var(--line);border-radius:4px;margin:8px 0 18px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.qhead{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:14px;font-weight:500}
+.tag{background:var(--hi);color:var(--hi-fg);padding:2px 9px;border-radius:4px;font-weight:600}
+.task{font:600 20px/1.55 var(--serif);white-space:pre-wrap;margin:10px 0}
+.task.passage{font-weight:400;line-height:2.5}
+.mark{display:inline-block;font:700 44px/1 var(--hand);color:var(--red);border:3px solid var(--red);border-radius:50%/60%;padding:6px 20px 10px;transform:rotate(-4deg)}
+.mark.big{font-size:68px;margin:8px 0 16px}
+.grade{display:flex;align-items:center;gap:16px;margin:4px 0 12px}
+.spin{width:30px;height:30px;border:4px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:s 1s linear infinite;margin:20px auto}
+@keyframes s{to{transform:rotate(360deg)}}
+ul{margin:6px 0 0;padding-left:20px}
+.mrow{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin:8px 0;padding:8px 12px;border:1px solid var(--line);border-radius:8px;font:500 17px/1.4 var(--serif)}
+.mrow select{width:55%;margin:0}.mrow.good{border-color:var(--good);background:var(--goodbg)}.mrow.bad{border-color:var(--bad);background:var(--badbg)}
+.fix{font:600 14px var(--sans);color:var(--good);margin-left:2px}.mrow .fix{flex-basis:100%}
+input.gap.good{color:var(--good);border-color:var(--good)}input.gap.bad{color:var(--bad);border-color:var(--bad)}
+input.sgood{border-color:var(--good)!important;background:var(--goodbg)!important}input.sbad{border-color:var(--bad)!important;background:var(--badbg)!important}
+.opt.sel{background:var(--hi);color:var(--hi-fg);border-color:var(--hi)}
+.mrow button{padding:4px 10px}
+.hintbox{border-left:4px solid var(--hi);background:color-mix(in srgb,var(--hi) 22%,var(--sheet));padding:10px 14px;border-radius:6px;margin:8px 0}
+.timer{font-weight:600;font-variant-numeric:tabular-nums}
+.timer.low{color:var(--bad)}
+.opt.kbhi{outline:3px solid var(--accent);outline-offset:2px}
+.prev{white-space:pre-wrap;font:13px/1.5 var(--serif);background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:10px;max-height:240px;overflow:auto;margin:6px 0}
+.grab{display:flex;gap:12px;align-items:center;flex:1;cursor:grab;touch-action:none;user-select:none}
+.grip{color:var(--muted);font-size:20px;line-height:1}
+.mrow.dragging{opacity:.9;box-shadow:0 6px 18px rgba(0,0,0,.25);position:relative;z-index:2;cursor:grabbing}
+input.gap:disabled{opacity:1;-webkit-text-fill-color:currentColor}
+#printarea{display:none}
+@media print{body{background:none!important}main{display:none}#printarea{display:block;color:#000;font:12pt/1.5 Georgia,serif}#printarea .pg{page-break-before:always}#printarea .ln{border-bottom:1px solid #999;height:26px}}
+@media (max-width:520px){.seg{flex-direction:column}.mark{font-size:36px}}
+.themebtn{position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:20;width:44px;height:44px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sheet);color:var(--ink);border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.themebtn svg{width:20px;height:20px}
+@media print{.themebtn{display:none}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="printarea"></div>
+<button id="themebtn" class="themebtn" type="button"></button>
+<script>
+const ORIGINAL_HTML = '<!doctype html>\n' + document.documentElement.outerHTML;
+const PRE = window.__PRE || null;
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const MAX_CHARS = 40000;
+const S = { files: [], mode: 'quiz', n: 5, diff: 'medium', wtype: 'mixed', qtype: 'mixed', proof: '1', busy: false, err: '', lang: 'en', provider: 'gemini', key: '', model: 'gemini-3.5-flash' };
+const $ = s => document.querySelector(s);
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  kids.flat(Infinity).forEach(k => e.append(k && k.nodeType ? k : document.createTextNode(k == null || k === false ? '' : k)));
+  return e;
+}
+const THEME_TXT = {
+  en: ['Switch to dark mode', 'Switch to light mode'],
+  sk: ['Prepnúť na tmavý režim', 'Prepnúť na svetlý režim'],
+  de: ['Zum dunklen Modus wechseln', 'Zum hellen Modus wechseln'],
+  ru: ['Включить тёмную тему', 'Включить светлую тему']
+};
+const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+const isDark = () => { const v = document.documentElement.dataset.theme; return v ? v === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+function paintTheme() {
+  const b = document.getElementById('themebtn'); if (!b) return;
+  const d = isDark(); b.innerHTML = d ? SUN : MOON;
+  b.title = THEME_TXT[S.lang][d ? 1 : 0]; b.setAttribute('aria-label', b.title);
+}
+function setTheme(v) {
+  document.documentElement.dataset.theme = v;
+  try { localStorage.setItem('qz-theme', v); } catch (e) {}
+  paintTheme();
+}
+function show(...nodes) { const a = $('#app'); a.replaceChildren(...nodes.flat().filter(n => n && (n.nodeType || typeof n === 'string'))); window.scrollTo(0, 0); paintTheme(); S.kb = null; }
+const alltext = () => S.files.map(f => f.text).join('\n\n').slice(0, MAX_CHARS);
+
+/* ---------- file extraction ---------- */
+const ext = n => (n.split('.').pop() || '').toLowerCase();
+const xmlParas = (xml, pTag, tTag) => {
+  const d = new DOMParser().parseFromString(xml, 'application/xml');
+  return [...d.getElementsByTagNameNS('*', pTag)].map(p => [...p.getElementsByTagNameNS('*', tTag)].map(t => t.textContent).join('')).filter(Boolean);
+};
+async function readPdf(buf) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  const out = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const c = await (await pdf.getPage(i)).getTextContent();
+    out.push(c.items.map(x => x.str).join(' '));
+  }
+  return out.join('\n\n');
+}
+async function readDocx(buf) {
+  const z = await JSZip.loadAsync(buf);
+  const f = z.file('word/document.xml');
+  if (!f) throw new Error('Not a valid Word file');
+  return xmlParas(await f.async('string'), 'p', 't').join('\n');
+}
+async function readPptx(buf) {
+  const z = await JSZip.loadAsync(buf);
+  const num = n => +n.match(/(\d+)\.xml$/)[1];
+  const names = Object.keys(z.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => num(a) - num(b));
+  if (!names.length) throw new Error('No slides found');
+  const out = [];
+  for (const n of names) out.push('Slide ' + num(n) + ':\n' + xmlParas(await z.file(n).async('string'), 'p', 't').join('\n'));
+  const notes = Object.keys(z.files).filter(n => /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(n));
+  for (const n of notes) { const t = xmlParas(await z.file(n).async('string'), 'p', 't').join(' '); if (t.length > 20) out.push('Notes: ' + t); }
+  return out.join('\n\n');
+}
+function readPptLegacy(buf) {
+  // Best effort: pull UTF-16 and ASCII text runs out of the old binary format.
+  const b = new Uint8Array(buf), runs = [];
+  let cur = '';
+  for (let i = 0; i + 1 < b.length; i += 2) {
+    const c = b[i] | (b[i + 1] << 8);
+    if ((c >= 32 && c < 0x2000) || c === 13 || c === 10) cur += String.fromCharCode(c === 13 ? 10 : c);
+    else { if (cur.trim().length >= 12 && /[a-zA-Z]{3}/.test(cur)) runs.push(cur.trim()); cur = ''; }
+  }
+  const JUNK = /^(click to edit|second level|third level|fourth level|fifth level|(second|third|fourth|fifth|sixth|seventh|eighth|ninth) outline|times new roman|arial|calibri|noto sans|current user|powerpoint document|summaryinformation|documentsummaryinformation|root entry|pictures|default design|office theme)/i;
+  const t = [...new Set(runs)].filter(l => !JUNK.test(l.trim())).join('\n');
+  if (t.length < 150) throw new Error('Could not read this old .ppt file. Save it as .pptx in PowerPoint and upload again.');
+  return t;
+}
+async function extract(file) {
+  const e = ext(file.name), buf = await file.arrayBuffer();
+  if (e === 'pdf') return readPdf(buf);
+  if (e === 'docx') return readDocx(buf);
+  if (e === 'pptx' || e === 'pptm') return readPptx(buf);
+  if (e === 'ppt') return readPptLegacy(buf);
+  if (e === 'txt' || e === 'md') return new TextDecoder().decode(buf);
+  throw new Error('Unsupported file type: .' + e);
+}
+const IMG = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+const b64 = buf => { const u = new Uint8Array(buf); let r = ''; for (let i = 0; i < u.length; i += 32768) r += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(r); };
+async function addFiles(list) {
+  S.err = ''; S.busy = true; home();
+  for (const f of list) {
+    try {
+      const e = ext(f.name);
+      if (IMG[e] || (e === 'pdf' && f.size > 14e6)) { if (!IMG[e] || f.size > 14e6) throw new Error('Max 14 MB'); S.files.push({ name: f.name, text: '', inline: { mime: IMG[e], data: b64(await f.arrayBuffer()) } }); continue; }
+      const text = (await extract(f)).replace(/[ \t]+/g, ' ').trim();
+      if (text.length < 80) {
+        if (e === 'pdf') { S.files.push({ name: f.name, text: '', inline: { mime: 'application/pdf', data: b64(await f.arrayBuffer()) } }); continue; }
+        throw new Error(t('notext'));
+      }
+      S.files.push({ name: f.name, text });
+    } catch (err) { S.err = f.name + ': ' + (err.message || err); }
+  }
+  S.busy = false; home();
+}
+
+/* ---------- languages ---------- */
+const LN = { en: 'English', sk: 'Slovenčina', de: 'Deutsch', ru: 'Русский' };
+const LNAME = { en: 'English', sk: 'Slovak', de: 'German', ru: 'Russian' };
+const I18N = {
+en: { sub: 'Upload your notes, slides or readings. Get a quiz or a writing test built from them.', drop: 'Drop files here or tap to choose', dropBusy: 'Reading files…', dropSmall: 'PDF, Word (.docx), PowerPoint (.pptx, .pptm, .ppt), or text', chars: 'chars', remove: 'remove', long: 'Long input: only the first {n} characters will be used.', quiz: 'Quiz', quizD: 'Multiple choice', writing: 'Writing test', writingD: 'Written answers + AI feedback', nq: 'Number of questions', np: 'Number of prompts', diff: 'Difficulty', easy: 'Easy', medium: 'Medium', hard: 'Hard', gen: 'Generate', lang: 'Language', makingQ: 'Writing your quiz…', makingP: 'Writing your prompts…', qOf: 'Question {i} of {n}', pOf: 'Prompt {i} of {n}', ok: 'Correct. ', no: 'Not quite. ', done: 'Done', res: '{s} / {n} correct ({p}%)', r1: 'Strong grasp of this material.', r2: 'Decent start. Review the explanations and try again.', r3: 'Worth another pass through the source.', retake: 'Retake', newQuiz: 'New quiz', change: 'Change files', next: 'Next', seeRes: 'See results', wsub: 'Answer each prompt, then ask for feedback against a rubric.', ph: 'Write your answer here…', words: 'words', fb: 'Get feedback', grading: 'Grading…', fbAgain: 'Get feedback again', more: 'Write a little more first.', score: 'Score', str: 'Strengths', imp: 'To improve', newP: 'New prompts', nof: 'Nothing came back. Please try again.', unavail: 'AI is not available here. Open this page from claude.ai while signed in.', badreply: 'The AI reply was not usable. Please try again.', notext: 'Almost no readable text found (scanned or image-only files are not supported)', timer: 'Timer', timerOpt: { '0': 'No timer', '300': '5 min', '600': '10 min', '900': '15 min', '1200': '20 min', '1800': '30 min' } },
+sk: { sub: 'Nahraj poznámky, prezentácie alebo texty. Vytvorím z nich kvíz alebo písomný test.', drop: 'Presuň súbory sem alebo ťukni na výber', dropBusy: 'Čítam súbory…', dropSmall: 'PDF, Word (.docx), PowerPoint (.pptx, .pptm, .ppt) alebo text', chars: 'znakov', remove: 'odstrániť', long: 'Dlhý vstup: použije sa len prvých {n} znakov.', quiz: 'Kvíz', quizD: 'Výber z možností', writing: 'Písomný test', writingD: 'Písomné odpovede + spätná väzba od AI', nq: 'Počet otázok', np: 'Počet úloh', diff: 'Náročnosť', easy: 'Ľahká', medium: 'Stredná', hard: 'Ťažká', gen: 'Vytvoriť', lang: 'Jazyk', makingQ: 'Pripravujem kvíz…', makingP: 'Pripravujem úlohy…', qOf: 'Otázka {i} z {n}', pOf: 'Úloha {i} z {n}', ok: 'Správne. ', no: 'Nie celkom. ', done: 'Hotovo', res: '{s} / {n} správne ({p} %)', r1: 'Látku ovládaš výborne.', r2: 'Dobrý začiatok. Prejdi si vysvetlenia a skús znova.', r3: 'Oplatí sa látku prejsť ešte raz.', retake: 'Skúsiť znova', newQuiz: 'Nový kvíz', change: 'Zmeniť súbory', next: 'Ďalej', seeRes: 'Zobraziť výsledky', wsub: 'Odpovedz na každú úlohu a potom si vyžiadaj spätnú väzbu podľa kritérií.', ph: 'Sem napíš odpoveď…', words: 'slov', fb: 'Získať spätnú väzbu', grading: 'Hodnotím…', fbAgain: 'Získať spätnú väzbu znova', more: 'Napíš najprv trochu viac.', score: 'Skóre', str: 'Silné stránky', imp: 'Čo zlepšiť', newP: 'Nové úlohy', nof: 'Nepodarilo sa vytvoriť test. Skús to znova.', unavail: 'AI tu nie je dostupná. Otvor stránku na claude.ai po prihlásení.', badreply: 'Odpoveď AI nebola použiteľná. Skús to znova.', notext: 'Súbor neobsahuje takmer žiadny čitateľný text (skenované súbory a obrázky nie sú podporované)', timer: 'Časovač', timerOpt: { '0': 'Žiadny časovač', '300': '5 minút', '600': '10 minút', '900': '15 minút', '1200': '20 minút', '1800': '30 minút' } },
+de: { sub: 'Lade Notizen, Folien oder Texte hoch. Daraus entsteht ein Quiz oder ein schriftlicher Test.', drop: 'Dateien hierher ziehen oder tippen zum Auswählen', dropBusy: 'Dateien werden gelesen…', dropSmall: 'PDF, Word (.docx), PowerPoint (.pptx, .pptm, .ppt) oder Text', chars: 'Zeichen', remove: 'entfernen', long: 'Langer Text: Es werden nur die ersten {n} Zeichen verwendet.', quiz: 'Quiz', quizD: 'Multiple Choice', writing: 'Schriftlicher Test', writingD: 'Schriftliche Antworten + KI-Feedback', nq: 'Anzahl der Fragen', np: 'Anzahl der Aufgaben', diff: 'Schwierigkeit', easy: 'Leicht', medium: 'Mittel', hard: 'Schwer', gen: 'Erstellen', lang: 'Sprache', makingQ: 'Quiz wird erstellt…', makingP: 'Aufgaben werden erstellt…', qOf: 'Frage {i} von {n}', pOf: 'Aufgabe {i} von {n}', ok: 'Richtig. ', no: 'Nicht ganz. ', done: 'Fertig', res: '{s} / {n} richtig ({p} %)', r1: 'Du beherrschst den Stoff sehr gut.', r2: 'Ein guter Anfang. Lies die Erklärungen und versuche es noch einmal.', r3: 'Es lohnt sich, den Stoff noch einmal durchzugehen.', retake: 'Wiederholen', newQuiz: 'Neues Quiz', change: 'Dateien ändern', next: 'Weiter', seeRes: 'Ergebnis anzeigen', wsub: 'Beantworte jede Aufgabe und fordere dann Feedback anhand der Kriterien an.', ph: 'Schreibe hier deine Antwort…', words: 'Wörter', fb: 'Feedback erhalten', grading: 'Wird bewertet…', fbAgain: 'Erneut Feedback erhalten', more: 'Schreibe zuerst etwas mehr.', score: 'Punkte', str: 'Stärken', imp: 'Verbesserungen', newP: 'Neue Aufgaben', nof: 'Der Test konnte nicht erstellt werden. Bitte erneut versuchen.', unavail: 'KI ist hier nicht verfügbar. Öffne die Seite auf claude.ai, während du angemeldet bist.', badreply: 'Die KI-Antwort war nicht verwendbar. Bitte erneut versuchen.', notext: 'Kaum lesbarer Text gefunden (gescannte oder reine Bilddateien werden nicht unterstützt)', timer: 'Zeit', timerOpt: { '0': 'Keine Zeit', '300': '5 Min.', '600': '10 Min.', '900': '15 Min.', '1200': '20 Min.', '1800': '30 Min.' } },
+ru: { sub: 'Загрузите конспекты, презентации или тексты. Из них получится тест или письменная работа.', drop: 'Перетащите файлы сюда или нажмите для выбора', dropBusy: 'Читаю файлы…', dropSmall: 'PDF, Word (.docx), PowerPoint (.pptx, .pptm, .ppt) или текст', chars: 'символов', remove: 'удалить', long: 'Длинный текст: будут использованы только первые {n} символов.', quiz: 'Тест', quizD: 'Выбор ответа', writing: 'Письменная работа', writingD: 'Письменные ответы + обратная связь от ИИ', nq: 'Количество вопросов', np: 'Количество заданий', diff: 'Сложность', easy: 'Лёгкая', medium: 'Средняя', hard: 'Сложная', gen: 'Создать', lang: 'Язык', makingQ: 'Готовлю тест…', makingP: 'Готовлю задания…', qOf: 'Вопрос {i} из {n}', pOf: 'Задание {i} из {n}', ok: 'Верно. ', no: 'Не совсем. ', done: 'Готово', res: 'Верно: {s} из {n} ({p} %)', r1: 'Вы отлично знаете материал.', r2: 'Хорошее начало. Прочитайте пояснения и попробуйте ещё раз.', r3: 'Стоит ещё раз пройти материал.', retake: 'Пройти заново', newQuiz: 'Новый тест', change: 'Сменить файлы', next: 'Далее', seeRes: 'Показать результат', wsub: 'Ответьте на каждое задание, затем запросите обратную связь по критериям.', ph: 'Напишите ответ здесь…', words: 'слов', fb: 'Получить обратную связь', grading: 'Оцениваю…', fbAgain: 'Получить обратную связь снова', more: 'Сначала напишите чуть больше.', score: 'Оценка', str: 'Сильные стороны', imp: 'Что улучшить', newP: 'Новые задания', nof: 'Не удалось создать тест. Попробуйте ещё раз.', unavail: 'ИИ здесь недоступен. Откройте страницу на claude.ai после входа в аккаунт.', badreply: 'Ответ ИИ оказался непригодным. Попробуйте ещё раз.', notext: 'В файле почти нет читаемого текста (сканы и изображения не поддерживаются)', timer: 'Таймер', timerOpt: { '0': 'Без таймера', '300': '5 мин.', '600': '10 мин.', '900': '15 мин.', '1200': '20 мин.', '1800': '30 мин.' } }
+};
+const TT = {
+  en: { lbl: 'Task type', mixed: 'Mixed', essay: 'Written answers', blanks: 'Fill in the blanks', problems: 'Problems and examples', sol: 'Show solution', blanksTag: 'Fill in the blanks', problemTag: 'Problem', writtenTag: 'Written answer' },
+  sk: { lbl: 'Typ úloh', mixed: 'Zmiešané', essay: 'Písomné odpovede', blanks: 'Doplňovačka', problems: 'Príklady na danú tému', sol: 'Zobraziť riešenie', blanksTag: 'Doplňovačka', problemTag: 'Príklad', writtenTag: 'Písomná odpoveď' },
+  de: { lbl: 'Aufgabentyp', mixed: 'Gemischt', essay: 'Schriftliche Antworten', blanks: 'Lückentext', problems: 'Aufgaben und Beispiele', sol: 'Lösung anzeigen', blanksTag: 'Lückentext', problemTag: 'Aufgabe', writtenTag: 'Schriftliche Antwort' },
+  ru: { lbl: 'Тип заданий', mixed: 'Смешанные', essay: 'Письменные ответы', blanks: 'Заполните пропуски', problems: 'Задачи и примеры', sol: 'Показать решение', blanksTag: 'Пропуски', problemTag: 'Задача', writtenTag: 'Письменный ответ' }
+};
+const X = {
+  check: ['Check answers', 'Skontrolovať', 'Prüfen', 'Проверить'],
+  retry: ['Retry mistakes', 'Opakovať chyby', 'Fehler wiederholen', 'Повторить ошибки'],
+  print: ['Print', 'Tlačiť', 'Drucken', 'Печать'],
+  link: ['Copy link', 'Kopírovať odkaz', 'Link kopieren', 'Копировать ссылку'],
+  copied: ['Link copied', 'Odkaz skopírovaný', 'Link kopiert', 'Ссылка скопирована'],
+  toolong: ['Too long for a link. Use Print and save as PDF instead.', 'Príliš dlhé na odkaz. Použi Tlačiť a ulož ako PDF.', 'Zu lang für einen Link. Nutze Drucken und speichere als PDF.', 'Слишком длинно для ссылки. Используйте печать и сохраните как PDF.'],
+  saved: ['Saved tests', 'Uložené testy', 'Gespeicherte Tests', 'Сохранённые тесты'],
+  open: ['Open', 'Otvoriť', 'Öffnen', 'Открыть'],
+  del: ['Delete', 'Zmazať', 'Löschen', 'Удалить'],
+  tf: ['True', 'Pravda', 'Wahr', 'Верно'],
+  tfF: ['False', 'Nepravda', 'Falsch', 'Неверно'],
+  qlbl: ['Question type', 'Typ otázok', 'Fragentyp', 'Тип вопросов'],
+  qmix: ['Mixed', 'Zmiešané', 'Gemischt', 'Смешанные'],
+  qmc: ['Multiple choice', 'Výber z možností', 'Multiple Choice', 'Выбор ответа'],
+  qtf: ['True / False', 'Pravda / Nepravda', 'Wahr / Falsch', 'Верно / Неверно'],
+  qma: ['Matching', 'Priraďovanie', 'Zuordnen', 'Сопоставление'],
+  scan: ['scan or image', 'sken alebo obrázok', 'Scan oder Bild', 'скан или изображение'],
+  imgs: ['photos and scans (Gemini key only)', 'fotky a skeny (iba s kľúčom Gemini)', 'Fotos und Scans (nur mit Gemini-Schlüssel)', 'фото и сканы (только с ключом Gemini)'],
+  site: ['Web address where you uploaded this page:', 'Webová adresa, kam si nahral túto stránku:', 'Webadresse, unter der du diese Seite hochgeladen hast:', 'Веб-адрес, где загружена эта страница:'],
+  refresh: ['Refresh model list', 'Obnoviť zoznam modelov', 'Modellliste aktualisieren', 'Обновить список моделей'],
+  mfail: ['Could not load models', 'Modely sa nepodarilo načítať', 'Modelle konnten nicht geladen werden', 'Не удалось загрузить модели'],
+  mhint: ['Flash-Lite is faster, Flash is smarter.', 'Flash-Lite je rýchlejší, Flash je šikovnejší.', 'Flash-Lite ist schneller, Flash ist klüger.', 'Flash-Lite быстрее, Flash умнее.'],
+  qfill: ['Fill in the blanks', 'Doplňovačka', 'Lückentext', 'Пропуски'],
+  qshort: ['Short answer', 'Krátka odpoveď', 'Kurzantwort', 'Краткий ответ'],
+  qorder: ['Ordering', 'Zoradenie', 'Reihenfolge', 'Порядок'],
+  qmulti: ['Select all that apply', 'Vyber všetky správne', 'Alle richtigen wählen', 'Выберите все верные'],
+  yours: ['Your answer', 'Tvoja odpoveď', 'Deine Antwort', 'Ваш ответ'],
+  multiHint: ['Select all that apply', 'Vyber všetky správne možnosti', 'Wähle alle richtigen Antworten', 'Выберите все верные варианты'],
+  ansIs: ['Answer:', 'Odpoveď:', 'Antwort:', 'Ответ:'],
+  prev: ['Previous', 'Späť', 'Zurück', 'Назад'],
+  part: ['Partly correct. ', 'Čiastočne správne. ', 'Teilweise richtig. ', 'Частично верно. '],
+  points: ['Points', 'Body', 'Punkte', 'Баллы'],
+  resPts: ['{s} / {n} points ({p}%)', '{s} / {n} bodov ({p} %)', '{s} / {n} Punkte ({p} %)', '{s} из {n} баллов ({p} %)'],
+  nokey: ['This question has no valid answer key, so it is skipped and not scored.', 'Táto otázka nemá platný kľúč správnych odpovedí, preto sa preskočí a nehodnotí.', 'Diese Frage hat keinen gültigen Lösungsschlüssel, sie wird übersprungen und nicht gewertet.', 'У этого вопроса нет корректного ключа ответов, он пропущен и не оценивается.'],
+  askAI: ['Ask AI to check my answer', 'Nechať AI skontrolovať moju odpoveď', 'Antwort von der KI prüfen lassen', 'Попросить ИИ проверить ответ'],
+  aiOk: ['AI accepted your answer.', 'AI uznala tvoju odpoveď.', 'Die KI hat deine Antwort akzeptiert.', 'ИИ принял ваш ответ.'],
+  aiNo: ['AI: still incorrect.', 'AI: stále nesprávne.', 'KI: weiterhin falsch.', 'ИИ: всё ещё неверно.'],
+  proofing: ['Checking spelling…', 'Kontrolujem pravopis…', 'Prüfe Rechtschreibung…', 'Проверяю орфографию…'],
+  showText: ['Show text', 'Zobraziť text', 'Text anzeigen', 'Показать текст'],
+  hideText: ['Hide text', 'Skryť text', 'Text ausblenden', 'Скрыть текст'],
+  replace: ['Replace question', 'Nahradiť otázku', 'Frage ersetzen', 'Заменить вопрос'],
+  replacing: ['Replacing…', 'Nahrádzam…', 'Wird ersetzt…', 'Заменяю…'],
+  replFail: ['Could not create a valid replacement. Please try again.', 'Náhradnú otázku sa nepodarilo vytvoriť. Skús to znova.', 'Ersatzfrage konnte nicht erstellt werden. Bitte erneut versuchen.', 'Не удалось создать замену. Попробуйте ещё раз.'],
+  aiCheck: ['Check with AI', 'Skontrolovať s AI', 'Mit KI prüfen', 'Проверить с ИИ'],
+  aiChecking: ['Checking…', 'Kontrolujem…', 'Prüfe…', 'Проверяю…'],
+  aiKeyOk: ['AI confirms the answer key is correct.', 'AI potvrdzuje, že kľúč správnych odpovedí je správny.', 'Die KI bestätigt, dass der Lösungsschlüssel stimmt.', 'ИИ подтверждает, что ключ ответов верный.'],
+  aiUnclear: ['AI could not verify this question.', 'AI túto otázku nevedela overiť.', 'Die KI konnte die Frage nicht überprüfen.', 'ИИ не смог проверить этот вопрос.'],
+  aiFixed: ['AI corrected the question.', 'AI otázku opravila.', 'Die KI hat die Frage korrigiert.', 'ИИ исправил вопрос.'],
+  aiAgain: ['Please answer it again.', 'Odpovedz na ňu prosím znova.', 'Bitte beantworte sie erneut.', 'Ответьте на него снова.'],
+  aiFail: ['The AI check did not give a usable result.', 'Kontrola AI nedala použiteľný výsledok.', 'Die KI-Prüfung lieferte kein brauchbares Ergebnis.', 'Проверка ИИ не дала пригодного результата.'],
+  kbHint: ['Keys: ↑ ↓ choose, Space tick, Enter confirm / next, ← → previous / next', 'Klávesy: ↑ ↓ výber, medzerník označí, Enter potvrdí / ďalej, ← → späť / ďalej', 'Tasten: ↑ ↓ wählen, Leertaste markiert, Enter bestätigt / weiter, ← → zurück / weiter', 'Клавиши: ↑ ↓ выбор, пробел отмечает, Enter подтверждает / далее, ← → назад / далее'],
+  exportHtml: ['Export as HTML', 'Exportovať ako HTML', 'Als HTML exportieren', 'Экспорт в HTML'],
+  fewer: ['Only {n} different questions could be made from this material.', 'Z tohto materiálu sa dalo vytvoriť len {n} rôznych otázok.', 'Aus diesem Material ließen sich nur {n} verschiedene Fragen erstellen.', 'Из этого материала удалось составить только {n} разных вопросов.'],
+  waitRate: ['Rate limit reached, waiting {s} s…', 'Dosiahnutý limit, čakám {s} s…', 'Limit erreicht, warte {s} s…', 'Лимит достигнут, жду {s} с…'],
+  stopped: ['Generation stopped at {n} of {m}:', 'Generovanie sa zastavilo pri {n} z {m}:', 'Die Erstellung wurde bei {n} von {m} gestoppt:', 'Генерация остановилась на {n} из {m}:'],
+  topUp: ['Make the missing questions', 'Vytvoriť chýbajúce otázky', 'Fehlende Fragen erstellen', 'Создать недостающие вопросы'],
+  multiBreak: ['{c} correct, {w} wrong', '{c} správne, {w} nesprávne', '{c} richtig, {w} falsch', '{c} верно, {w} неверно'],
+  allTicked: ['Ticking every option scores 0.', 'Označenie všetkých možností sa hodnotí 0 bodmi.', 'Alle Optionen anzukreuzen ergibt 0 Punkte.', 'Если отметить все варианты, балл будет 0.'],
+  timeUp: ['Time is up. Unanswered questions score 0.', 'Čas vypršal. Nezodpovedané otázky sa hodnotia 0 bodmi.', 'Die Zeit ist abgelaufen. Unbeantwortete Fragen zählen 0 Punkte.', 'Время вышло. Неотвеченные вопросы оцениваются в 0 баллов.'],
+  hint: ['Hint', 'Nápoveda', 'Hinweis', 'Подсказка'],
+};
+const x = k => X[k][Object.keys(LN).indexOf(S.lang)];
+const KT = {
+  en: ['Gemini API key', 'Free key at aistudio.google.com/api-keys. Stored only in this browser.', 'Model', 'Paste your Gemini API key first.'],
+  sk: ['Kľúč Gemini API', 'Bezplatný kľúč na aistudio.google.com/api-keys. Uložený iba v tomto prehliadači.', 'Model', 'Najprv vlož kľúč Gemini API.'],
+  de: ['Gemini-API-Schlüssel', 'Kostenloser Schlüssel unter aistudio.google.com/api-keys. Wird nur in diesem Browser gespeichert.', 'Modell', 'Füge zuerst deinen Gemini-API-Schlüssel ein.'],
+  ru: ['Ключ Gemini API', 'Бесплатный ключ: aistudio.google.com/api-keys. Хранится только в этом браузере.', 'Модель', 'Сначала вставьте ключ Gemini API.']
+};
+function fetchT(url, opts, ms) {
+  // plain timeout, no abort signals (some browsers and extensions cannot handle them)
+  return Promise.race([fetch(url, opts), new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), ms))]);
+}
+async function askGemini(prompt, withFiles = true) {
+  if (!S.key) throw new Error(KT[S.lang][3]);
+  const parts = [{ text: prompt }];
+  if (withFiles) S.files.forEach(f => f.inline && parts.push({ inline_data: { mime_type: f.inline.mime, data: f.inline.data } }));
+  let r;
+  try {
+    r = await fetchT('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(S.model || 'gemini-3.5-flash') + ':generateContent?key=' + encodeURIComponent(S.key), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json' } })
+    }, 120000);
+  } catch (e) {
+    if (e && e.name === 'TimeoutError') throw new Error('Gemini took longer than 2 minutes. Try fewer questions, or a faster model such as a "flash-lite" one.');
+    throw new Error('Could not reach the Gemini API [' + String((e && e.message) || e).slice(0, 80) + ']. Check your internet connection.');
+  }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    let msg = (d.error && d.error.message) || ('Gemini API error ' + r.status);
+    if (r.status === 429) { const ri = ((d.error && d.error.details) || []).find(x => x && x.retryDelay); msg = 'Rate limit reached' + (ri ? ' (try again in ' + ri.retryDelay + ')' : '') + '. ' + msg; const qf = ((d.error && d.error.details) || []).find(z => z && z.violations); if (qf && /PerDay/i.test(JSON.stringify(qf.violations))) msg = 'Daily limit reached. Try again tomorrow or use another key. ' + msg; }
+    throw new Error(msg);
+  }
+  const p = d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
+  if (!p) throw new Error('Gemini returned no text. Please try again.');
+  return p.map(x => x.text || '').join('');
+}
+function pickPopular(ids) {
+  const out = [];
+  for (const [tier, label] of [['flash-lite', 'Flash-Lite'], ['flash', 'Flash']]) {
+    let best = null, bestRank = -1;
+    for (const id of ids) {
+      const m = id.match(/^gemini-(\d+(?:\.\d+)?)-(flash-lite|flash)(?:-(.+))?$/);
+      if (!m || m[2] !== tier) continue;
+      const suffix = m[3] || '';
+      if (/image|tts|live|audio|robotics|computer|exp|8b|thinking|latest/i.test(suffix)) continue;
+      const rank = (suffix ? 0 : 1e6) + parseFloat(m[1]) * 1000;
+      if (rank > bestRank) { best = id; bestRank = rank; }
+    }
+    if (best) out.push({ id: best, label });
+  }
+  return out;
+}
+function keyBox() {
+  const T = KT[S.lang];
+  const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const stat = h('span', { class: 'muted' });
+  const ms = h('select', { style: 'margin:0', onchange: e => { S.model = e.target.value; save('qz-gmodel', S.model); } });
+  const fill = () => {
+    const pop = pickPopular(S.models || []);
+    if (!/flash/.test(S.model || '')) S.model = 'gemini-3.5-flash';
+    if (pop.length && !pop.some(q => q.id === S.model)) S.model = (pop.find(q => q.label === 'Flash') || pop[0]).id;
+    save('qz-gmodel', S.model);
+    const ids = pop.length ? pop.map(q => q.id) : [S.model];
+    const lab = id => { const q = pop.find(z => z.id === id); return q ? q.label + ' (' + id + ')' : id; };
+    ms.replaceChildren(...ids.map(id => h('option', { value: id }, lab(id))));
+    ms.value = S.model;
+  };
+  const refresh = async () => {
+    if (!S.key) return;
+    stat.textContent = '\u2026';
+    try {
+      const r = await fetchT('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=' + encodeURIComponent(S.key), {}, 20000);
+      const d = await r.json(); if (!r.ok) throw new Error((d.error && d.error.message) || r.status);
+      S.models = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes('generateContent') && /^models\/gemini/.test(m.name) && !/embedding|tts|image|live|audio|robotics|computer|veo|imagen/i.test(m.name)).map(m => m.name.replace('models/', '')).sort().reverse();
+      save('qz-models', JSON.stringify(S.models)); fill(); stat.textContent = '';
+    } catch (e) { stat.textContent = x('mfail') + ' [' + String(e.message || e).slice(0, 80) + ']'; }
+  };
+  const key = h('input', { type: 'password', placeholder: 'AIza\u2026', value: S.key, autocomplete: 'off', oninput: e => { S.key = e.target.value.trim(); save('qz-gkey', S.key); }, onchange: refresh });
+  fill();
+  if (S.key && !S.modelsTried) { S.modelsTried = true; setTimeout(refresh, 0); }
+  return h('div', { class: 'row' }, h('label', {}, T[0], key, h('div', { class: 'muted' }, T[1])),
+    h('label', { style: 'max-width:300px' }, T[2], h('div', { style: 'display:flex;gap:6px;margin-top:5px' }, ms, h('button', { title: x('refresh'), onclick: refresh }, '\u21bb')), h('div', {}, stat), h('div', { class: 'muted' }, x('mhint'))));
+}
+
+function timerSel() {
+  const tOpts = I18N[S.lang] || I18N.en;
+  const timerOptions = [
+    [0, tOpts.timerOpt ? tOpts.timerOpt['0'] : 'No timer'],
+    [300, tOpts.timerOpt ? tOpts.timerOpt['300'] : '5 minutes'],
+    [600, tOpts.timerOpt ? tOpts.timerOpt['600'] : '10 minutes'],
+    [900, tOpts.timerOpt ? tOpts.timerOpt['900'] : '15 minutes'],
+    [1200, tOpts.timerOpt ? tOpts.timerOpt['1200'] : '20 minutes'],
+    [1800, tOpts.timerOpt ? tOpts.timerOpt['1800'] : '30 minutes']
+  ];
+  const sel = h('select', { onchange: e => { S.timerSeconds = +e.target.value; save('qz-timer', S.timerSeconds); } });
+  sel.replaceChildren(...timerOptions.map(([v, l]) => h('option', { value: v }, l)));
+  sel.value = S.timerSeconds || 0;
+  return sel;
+}
+function t(k, v) { let s = (I18N[S.lang] || I18N.en)[k] || I18N.en[k] || k; for (const x in v || {}) s = s.replace('{' + x + '}', v[x]); return s; }
+function guessLang() {
+  try { const s = localStorage.getItem('qz-lang'); if (s && LN[s]) return s; } catch (e) {}
+  const n = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  return LN[n] ? n : 'en';
+}
+
+/* ---------- AI ---------- */
+async function ask(prompt, files = true) {
+  const x = await askGemini(prompt, files);
+  const a = x.indexOf('{'), b = x.lastIndexOf('}');
+  if (a < 0 || b < 0) throw new Error(t('badreply'));
+  try { return JSON.parse(x.slice(a, b + 1)); } catch (e) { throw new Error(t('badreply')); }
+}
+const WT = {
+  mixed: 'Mix three kinds of tasks in roughly equal numbers: "blanks" (a short passage with 3 to 5 gaps written as [[1]], [[2]] and so on inside the passage, which the student fills in), "problem" (a concrete worked example or calculation on the topic with specific given data, which the student solves showing the steps) and "written" (a short explanation in the student\u2019s own words).',
+  essay: 'Every task is of type "written": a short explanation or short essay in the student\u2019s own words.',
+  blanks: 'Every task is of type "blanks": a short passage with 3 to 5 gaps written as [[1]], [[2]] and so on inside the passage, which the student fills in.',
+  problems: 'Every task is of type "problem": a concrete worked example or calculation on the topic with specific given data (numbers, units or a concrete situation), which the student solves showing the steps.'
+};
+const qSig = (q, key) => key === 'questions'
+  ? [q.q, (q.options || []).join(' '), (q.pairs || []).map(pp => pp.term + ' ' + pp.definition).join(' '), (q.items || []).join(' '), [].concat(q.answers || []).filter(a => typeof a === 'string').join(' ')].join(' ')
+  : [q.prompt, [].concat(q.answers || []).join(' ')].join(' ');
+const tokSet = v => new Set(toks(v).filter(w => w.length > 2));
+const similar = (a, b) => { if (!a.size || !b.size) return false; let c = 0; a.forEach(w => { if (b.has(w)) c++; }); return c / (a.size + b.size - c) >= 0.75; };
+const brief = (q, key) => String(key === 'questions' ? (q.type === 'match' ? q.q + ' (' + (q.pairs || []).map(pp => pp.term).join(', ') + ')' : q.type === 'order' ? q.q + ' (' + (q.items || []).slice(0, 3).join(', ') + ')' : q.q) : q.prompt).replace(/\s+/g, ' ').slice(0, 170);
+function splitSource(total, batch) {
+  // a long document is cut into parts, so every batch of questions comes from a different section
+  if (S.files.some(f => f.inline)) return [];
+  const src = alltext(), parts = Math.min(Math.ceil(total / batch), Math.floor(src.length / 2500));
+  if (parts < 2) return [];
+  const size = Math.ceil(src.length / parts);
+  return Array.from({ length: parts }, (_, i) => src.slice(Math.max(0, i * size - 300), Math.min(src.length, (i + 1) * size + 300)));
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function many(key, field, call, seed = [], target = S.n) {
+  const BATCH = key === 'questions' ? 12 : 6, total = target, segs = splitSource(total, BATCH);
+  const base = S.mode === 'quiz' ? t('makingQ') : t('makingP');
+  let all = seed.slice(), sigs = all.map(it => tokSet(qSig(it, key))), title = '', fails = 0, batchNo = Math.floor(seed.length / BATCH), stopped = null, waitMsg = '';
+  const t0 = Date.now();
+  const tick = setInterval(() => { const p = $('#prog'); if (p) p.textContent = base + ' ' + all.length + ' / ' + total + ' (' + Math.round((Date.now() - t0) / 1000) + ' s)' + (waitMsg ? ' ' + waitMsg : ''); }, 1000);
+  while (all.length < total && fails < 3 && batchNo < 40) {
+    const k = Math.min(BATCH, total - all.length) + 2;   // ask for a little extra, because repeats are thrown away
+    const seen = all.length ? '\nThese are ALREADY written. Every new item must test a DIFFERENT fact, term or idea. Do not repeat, rephrase or reorder any of them:\n' + all.map((x, i) => (i + 1) + '. ' + brief(x, key)).join('\n') : '';
+    const seg = segs.length ? segs[batchNo % segs.length] : null;
+    batchNo++;
+    let d = null, lastErr = '';
+    for (let attempt = 1; attempt <= 5 && !d; attempt++) {
+      try { d = await call(k, seen, seg); }
+      catch (e) {
+        lastErr = String(e.message || e);
+        if (/daily limit|api key|permission|billing|not valid|unauthor/i.test(lastErr)) break;
+        const rate = /rate limit|overloaded|unavailable|high demand|try again/i.test(lastErr);
+        if (attempt >= (rate ? 5 : /longer than 2 minutes/.test(lastErr) ? 2 : 3)) break;
+        if (rate) {
+          const m = lastErr.match(/try again in (\d+(?:\.\d+)?)\s*s/i);
+          for (let sec = Math.min(65, (m ? Math.ceil(+m[1]) : 15 * attempt) + 1); sec > 0; sec--) { waitMsg = x('waitRate').replace('{s}', sec); await sleep(1000); }
+          waitMsg = '';
+        } else await sleep(2000);
+      }
+    }
+    if (!d) { stopped = lastErr || 'error'; break; }
+    const items = d[key] || [];
+    title = title || d.title;
+    let added = 0;
+    for (const it of items) {
+      if (all.length >= total) break;
+      if (!it || typeof it !== 'object') continue;
+      const sg = tokSet(qSig(it, key));
+      const plain = ['mc', 'tf', 'multi', 'short', undefined].includes(it.type) && key === 'questions';
+      if (sigs.some(o => similar(o, sg)) || (plain && all.some(o => squash(o[field]) === squash(it[field])))) continue;
+      all.push(it); sigs.push(sg); added++;
+    }
+    fails = added ? 0 : fails + 1;
+  }
+  clearInterval(tick);
+  if (stopped && !all.length) throw new Error(stopped);
+  return { title, [key]: all, _short: (all.length < total && !stopped) ? all.length : undefined, _stopped: stopped ? { n: all.length, m: total, why: String(stopped).slice(0, 200) } : undefined };
+}
+const QT = {
+  mixed: 'Use a varied mix of these types: "mc" (multiple choice with 4 options), "tf" (a clear true/false statement), "match" (exactly 4 term-definition pairs), "fill" (a sentence or short passage with 1 to 3 gaps), "short" (a question with a short exact answer such as a term or a number), "order" (4 to 6 steps or events to put in order) and "multi" (select all correct options: 5 options, 2 or 3 correct).',
+  mc: 'Every question is type "mc" (multiple choice with 4 options).',
+  tf: 'Every question is type "tf": a clear statement that is either true or false (about half true).',
+  match: 'Every question is type "match": exactly 4 term-definition pairs on one theme, with "q" as the instruction.',
+  fill: 'Every question is type "fill": a sentence or short passage with 1 to 3 gaps, each hiding a key term, number or short phrase of at most 3 words.',
+  short: 'Every question is type "short": a question with one short exact answer, such as a term, a name or a number (for numbers give the value, units optional). Ask for ONE term, name or number, not for lists or several parts.',
+  order: 'Every question is type "order": 4 to 6 steps, stages or events of a process that must be put in the correct order.',
+  multi: 'Every question is type "multi": 5 options of which 2 or 3 are correct (select all that apply).'
+};
+function mergeFix(orig, fixed) {
+  const o = JSON.parse(JSON.stringify(orig));
+  if (!Array.isArray(fixed) || fixed.length !== o.length) return o;
+  const marks = v => (String(v).match(/\[\[\d+\]\]/g) || []).length;
+  o.forEach((q, i) => {
+    const f = fixed[i]; if (!f || f.type !== q.type) return;
+    ['q', 'prompt'].forEach(k => { if (typeof q[k] === 'string' && typeof f[k] === 'string' && f[k].trim() && marks(f[k]) === marks(q[k])) q[k] = f[k]; });
+    ['explain', 'guidance', 'solution', 'hint'].forEach(k => { if (typeof q[k] === 'string' && typeof f[k] === 'string' && f[k].trim()) q[k] = f[k]; });
+    ['options', 'items', 'rubric'].forEach(k => { if (Array.isArray(q[k]) && Array.isArray(f[k]) && f[k].length === q[k].length) q[k] = f[k].map(String); });
+    if ((q.type === 'fill' || q.type === 'short' || q.type === 'blanks') && Array.isArray(q.answers) && Array.isArray(f.answers) && f.answers.length === q.answers.length) q.answers = f.answers.map(String);
+    if (Array.isArray(q.pairs) && Array.isArray(f.pairs) && f.pairs.length === q.pairs.length) q.pairs = q.pairs.map((pp, j) => ({ term: String(f.pairs[j].term || pp.term), definition: String(f.pairs[j].definition || pp.definition) }));
+  });
+  return o;
+}
+async function proof(d, key, lg = LNAME[S.lang]) {
+  if (S.proof !== '1' || lg === 'English') return;
+  const pr = $('#prog'); if (pr) pr.textContent = x('proofing');
+  const items = d[key], out = [];
+  for (let i = 0; i < items.length; i += 25) {
+    const chunk = items.slice(i, i + 25);
+    try {
+      const r = await ask(`Proofread this ${lg} text. Fix ONLY spelling mistakes, missing or wrong diacritics, grammar errors and garbled or non-existent words (for example a broken word must become the correct ${lg} word). Do NOT change meaning, wording style, the number or order of items, any "type", any numbers or indexes, or true/false values, and keep markers like [[1]] exactly. Reply with JSON only: {"items":[ ...the same objects, corrected... ]}\n${JSON.stringify(chunk)}`, false);
+      out.push(...mergeFix(chunk, r.items));
+    } catch (e) { out.push(...chunk); }
+  }
+  d[key] = out;
+}
+const quizCall = (src, lang) => (k, seen, seg) => ask(`Create a ${S.diff}-difficulty quiz of exactly ${k} questions based ONLY on the document below. Test understanding, not trivia. ${QT[S.qtype] || QT.mixed} ${lang}
+Reply with JSON only: {"title":string,"questions":[{"type":"mc"|"tf"|"match"|"fill"|"short"|"order"|"multi","q":string (for fill: the text with gaps written as [[1]], [[2]]),"options":[strings] (mc: 4, multi: 5),"answer":0-3 for mc (0 = first option) or true|false for tf,"answers":[...] (fill: the correct text for each gap in order; short: ALL acceptable answers, including synonyms and alternative terms (for example both "pružná" and "elastická") and different word orders, each kept short; multi: the 0-based indexes of the correct options, counting the first option as 0, e.g. [0,2,4]; never letters or text),"items":[strings in the CORRECT order] (order only),"pairs":[{"term":string,"definition":string}] (match only),"explain":string,"hint":string (a short nudge of at most 20 words that helps the student think, WITHOUT revealing or naming the answer)}]}
+Vary the position of the correct answer. Decide the answer key first and write the explanation to match it; double-check that every key agrees with its explanation and that a "select N" question has exactly N correct options.${seen}
+
+DOCUMENT:
+${seg || src}`);
+async function topUp(d) {
+  S.quizToken = null;
+  const st = d._stopped; if (!st) return;
+  const src = (alltext() || d._src || '').slice(0, MAX_CHARS);
+  const lang = 'Write ALL text you produce in the same language as the existing questions listed below.';
+  const keepMode = S.mode; S.mode = 'quiz';
+  show(h('div', { class: 'card', style: 'text-align:center' }, h('div', { class: 'spin' }), h('p', { id: 'prog' }, t('makingQ'))));
+  let res;
+  try { res = await many('questions', 'q', quizCall(src, lang), d.questions, st.m); }
+  catch (e) { S.mode = keepMode; quiz(d); throw e; }
+  S.mode = keepMode;
+  const tmp = { questions: res.questions.slice(d.questions.length) };
+  await proof(tmp, 'questions');
+  d.questions = d.questions.concat(tmp.questions);
+  delete d._stopped; delete d._short;
+  if (res._stopped) d._stopped = { n: d.questions.length, m: st.m, why: res._stopped.why }; else if (res._short !== undefined) d._short = d.questions.length;
+  updateLib(d); quiz(d);
+}
+async function generate() {
+  S.quizToken = null;
+  const src = alltext() + (S.files.some(f => f.inline) ? '\n(More of the document is attached as images or a PDF. Use it too.)' : '');
+  const lang = `Write ALL text you produce (questions, options, explanations, prompts, guidance, rubric, title) in ${LNAME[S.lang]}, translating from the document if needed.`;
+  show(h('div', { class: 'card', style: 'text-align:center' }, h('div', { class: 'spin' }), h('p', { id: 'prog' }, S.mode === 'quiz' ? t('makingQ') : t('makingP'))));
+  try {
+    if (S.mode === 'quiz') {
+      const d = await many('questions', 'q', quizCall(src, lang));
+      if (!d.questions || !d.questions.length) throw new Error(t('nof'));
+      await proof(d, 'questions');
+      d._src = alltext().slice(0, 15000);
+      keep(d, 'quiz'); quiz(d);
+    } else {
+      const d = await many('prompts', 'prompt', (k, seen, seg) => ask(`Create a ${S.diff}-difficulty writing test of exactly ${k} prompts based ONLY on the document below. ${WT[S.wtype] || WT.mixed} ${lang}
+Reply with JSON only: {"title":string,"prompts":[{"type":"blanks"|"problem"|"written","prompt":string (for blanks: the passage text with gaps written as [[1]], [[2]], ...; each gap hides a key term, number or short phrase of at most 3 words),"answers":[string] (blanks only: the correct text for each gap in order; separate acceptable alternatives with |),"guidance":string (short hint on how to answer),"solution":string (for blanks: the correct answers as "1) ... 2) ..."; otherwise the full model solution),"rubric":[string,string,string]}]}${seen}
+
+DOCUMENT:
+${seg || src}`));
+      if (!d.prompts || !d.prompts.length) throw new Error(t('nof'));
+      await proof(d, 'prompts');
+      keep(d, 'writing'); writing(d);
+    }
+  } catch (e) { S.err = e.message || String(e); home(); }
+}
+
+/* ---------- screens ---------- */
+function home() {
+  S.quizToken = null;
+  document.documentElement.lang = S.lang;
+  const input = h('input', { type: 'file', multiple: '', accept: '.pdf,.docx,.pptx,.pptm,.ppt,.txt,.md,.png,.jpg,.jpeg,.webp', style: 'display:none', onchange: e => addFiles([...e.target.files]) });
+  const drop = h('div', { class: 'drop', onclick: () => input.click(), ondragover: e => { e.preventDefault(); drop.classList.add('on'); }, ondragleave: () => drop.classList.remove('on'), ondrop: e => { e.preventDefault(); drop.classList.remove('on'); addFiles([...e.dataTransfer.files]); } },
+    h('strong', {}, S.busy ? t('dropBusy') : t('drop')), h('small', {}, t('dropSmall') + ', ' + x('imgs')), input);
+  const sel = (key, opts) => { const s = h('select', { onchange: e => S[key] = key === 'n' ? +e.target.value : e.target.value }, opts.map(([v, l]) => h('option', { value: v }, l))); s.value = S[key]; return s; };
+  const seg = (v, l, d) => h('button', { class: S.mode === v ? 'sel' : '', onclick: () => { S.mode = v; home(); } }, h('div', {}, h('strong', {}, l)), h('div', { class: 'muted' }, d));
+  const total = S.files.reduce((a, f) => a + f.text.length, 0);
+  const langSel = h('select', { style: 'width:auto;margin:0', onchange: e => { S.lang = e.target.value; try { localStorage.setItem('qz-lang', S.lang); } catch (x) {} home(); } }, Object.entries(LN).map(([v, l]) => h('option', { value: v }, l)));
+  langSel.value = S.lang;
+  show(
+    h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:10px' }, h('h1', {}, 'Quizzer'), h('label', { class: 'muted' }, t('lang') + ': ', langSel)),
+    h('p', { class: 'sub' }, t('sub')),
+    drop,
+    S.err && h('div', { class: 'err' }, S.err),
+    S.files.length ? h('div', { class: 'card', style: 'margin-top:16px' },
+      S.files.map((f, i) => [h('div', { class: 'file' }, h('span', {}, f.name), h('span', { class: 'muted' }, (f.inline && !f.text ? x('scan') : f.text.length.toLocaleString() + ' ' + t('chars')) + ' ',
+        f.text ? h('a', { href: '#', onclick: e => { e.preventDefault(); f.open = !f.open; home(); } }, f.open ? x('hideText') : x('showText')) : '', ' ',
+        h('a', { href: '#', onclick: e => { e.preventDefault(); S.files.splice(i, 1); home(); } }, t('remove')))),
+      f.open ? h('div', { class: 'prev' }, f.text.slice(0, 4000) + (f.text.length > 4000 ? '\n…' : '')) : '']),
+      total > MAX_CHARS && h('p', { class: 'muted' }, t('long', { n: MAX_CHARS.toLocaleString() }))) : null,
+    S.files.length ? h('div', { class: 'card' },
+      h('div', { class: 'seg' }, seg('quiz', t('quiz'), t('quizD')), seg('writing', t('writing'), t('writingD'))),
+      h('div', { class: 'row' },
+        S.mode === 'quiz' && h('label', {}, x('qlbl'), sel('qtype', [['mixed', x('qmix')], ['mc', x('qmc')], ['tf', x('qtf')], ['match', x('qma')], ['fill', x('qfill')], ['short', x('qshort')], ['order', x('qorder')], ['multi', x('qmulti')]])),
+        S.mode === 'writing' && h('label', {}, TT[S.lang].lbl, sel('wtype', [['mixed', TT[S.lang].mixed], ['essay', TT[S.lang].essay], ['blanks', TT[S.lang].blanks], ['problems', TT[S.lang].problems]])),
+        h('label', {}, S.mode === 'quiz' ? t('nq') : t('np'), sel('n', [3, 5, 8, 10, 15, 20, 25, 30, 40, 50].map(x => [x, x]))),
+        h('label', {}, t('diff'), sel('diff', [['easy', t('easy')], ['medium', t('medium')], ['hard', t('hard')]])),
+        S.mode === 'quiz' && h('label', {}, t('timer'), timerSel())),
+      keyBox(), h('button', { class: 'pri', style: 'width:100%', onclick: generate }, t('gen'))) : null,
+    savedCard());
+}
+
+const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const GAPRE = /\[\[\d+\]\]|\(\d+\)\s*_{2,}|_{3,}/g;
+const numOf = v => { const m = String(v).replace(/\s/g, '').replace(',', '.').match(/^-?\d*\.?\d+(?:e-?\d+)?/i); return m ? parseFloat(m[0]) : NaN; };
+const STOP = new Set(['a', 'aj', 'i', 'ani', 'alebo', 'the', 'and', 'or', 'und', 'oder', 'и', 'или', 'je', 'su']);
+const toks = v => norm(v).split(' ').filter(w => w && !STOP.has(w));
+const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
+const sameTok = (a, b) => a === b || (Math.min(a.length, b.length) >= 6 && lev(a, b) <= 1) || (Math.min(a.length, b.length) >= 10 && lev(a, b) <= 2);
+const okLoose = (val, a) => { const vt = toks(val), at = toks(a); return vt.length > 0 && at.length > 0 && at.every(w => vt.some(x2 => sameTok(x2, w))) && vt.length <= at.length + 3; };
+const okShort = (val, ans) => { const n = numOf(val); return ans.some(a => { const na = numOf(a); if (!isNaN(n) && !isNaN(na)) return Math.abs(n - na) <= Math.abs(na) * 0.01 + 1e-12; return okGap(val, a) || okLoose(val, a); }); };
+const squash = v => norm(String(v || '').replace(/(\d)[.,](?=\d)/g, '$1\u01c2')).replace(/([\p{L}\p{N}]) (?=[\p{L}\p{N}])/gu, '$1');
+const okGap = (val, ans) => { const v = squash(val); return !!v && String(ans).split('|').some(a => squash(a) === v); };
+function lib() { try { return JSON.parse(localStorage.getItem('qz-lib') || '[]'); } catch (e) { return []; } }
+function setLib(a) { try { localStorage.setItem('qz-lib', JSON.stringify(a.slice(0, 30))); } catch (e) {} }
+function keep(d, kind) { const id = Date.now(); d._id = id; setLib([{ id, kind, title: d.title || '', date: new Date().toLocaleDateString(), d }, ...lib()]); }
+function updateLib(d) { if (!d._id) return; const a = lib(), k = a.findIndex(z => z.id === d._id); if (k >= 0) { a[k].d = d; setLib(a); } }
+function savedCard() {
+  const a = lib(); if (!a.length) return null;
+  const link = (label, fn) => h('a', { href: '#', onclick: e => { e.preventDefault(); fn(); } }, label);
+  return h('div', { class: 'card bottom' }, h('h2', {}, x('saved')), a.map(it => h('div', { class: 'file', style: 'flex-wrap:wrap' },
+    h('span', {}, (it.title || (it.kind === 'quiz' ? t('quiz') : t('writing'))) + ' (' + (it.d.questions || it.d.prompts).length + ', ' + it.date + ')'),
+    h('span', { style: 'display:flex;gap:12px' }, link(x('open'), () => it.kind === 'quiz' ? quiz(it.d) : writing(it.d)), link(x('print'), () => printTest(it.kind, it.d)), link(x('del'), () => { setLib(lib().filter(z => z.id !== it.id)); home(); })))));
+}
+async function pack(kind, d) {
+  const buf = new Uint8Array(await new Response(new Blob([JSON.stringify({ k: kind, d }, (k, v) => (k === '_src' || k === '_id' || k === '_stopped') ? undefined : v)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  return btoa(Array.from(buf, c => String.fromCharCode(c)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function unpack(str) {
+  const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/')), buf = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+}
+async function openShared() {
+  const m = location.hash.match(/^#q=(.+)$/); if (!m) return;
+  try { const o = await unpack(m[1]); o.k === 'quiz' ? quiz(o.d) : writing(o.d); } catch (e) {}
+}
+async function copyText(txt) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(txt); return true; } } catch (e) {}
+  const ta = h('textarea', { style: 'position:fixed;top:0;left:0;opacity:0' }); ta.value = txt; document.body.append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  ta.remove(); return ok;
+}
+function siteBase() {
+  if (/^https?:$/.test(location.protocol)) return location.href.split('#')[0];
+  let saved = ''; try { saved = localStorage.getItem('qz-site') || ''; } catch (e) {}
+  const b = (prompt(x('site'), saved || 'http://bubu.run.place/') || '').trim();
+  if (!/^https?:\/\//.test(b)) return null;
+  try { localStorage.setItem('qz-site', b); } catch (e) {}
+  return b.split('#')[0];
+}
+async function giveLink(url, msg) {
+  if (await copyText(url)) msg.textContent = x('copied');
+  else { const box = h('input', { type: 'text', readonly: '', value: url, style: 'width:260px;margin:0', onfocus: e => e.target.select() }); msg.replaceChildren(box); box.focus(); }
+}
+function exportHtml(kind, d) {
+  const payload = { k: kind, lang: S.lang, d: JSON.parse(JSON.stringify(d, (k, v) => (k === '_src' || k === '_id' || k === '_stopped') ? undefined : v)) };
+  const OPEN = '<scr' + 'ipt id="pre">', CLOSE = '</scr' + 'ipt>';
+  const pre = OPEN + 'window.__PRE=' + JSON.stringify(payload).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ') + ';' + CLOSE;
+  const html = ORIGINAL_HTML.replace(new RegExp(OPEN + '[\\s\\S]*?' + CLOSE + '\\n?'), '').replace(new RegExp('<scr' + 'ipt src="[^"]*(?:jszip|pdf\\.js)[^"]*"></scr' + 'ipt>\\n?', 'g'), '').replace('<head>', '<head>\n' + pre);
+  const name = (d.title || 'quiz').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'quiz';
+  const a = h('a', { href: URL.createObjectURL(new Blob([html], { type: 'text/html' })), download: name + '.html' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+}
+function shareBar(kind, d) {
+  const msg = h('span', { class: 'muted' });
+  return h('div', { class: 'row', style: 'align-items:center' }, h('button', { onclick: () => printTest(kind, d) }, x('print')),
+    h('button', { onclick: async () => {
+      try { const base = siteBase(); if (!base) { msg.textContent = x('site'); return; } const url = base + '#q=' + await pack(kind, d); if (url.length > 30000) { msg.textContent = x('toolong'); return; } await giveLink(url, msg); } catch (e) { msg.textContent = String(e.message || e); }
+    } }, x('link')),
+    h('button', { onclick: () => exportHtml(kind, d) }, x('exportHtml')), msg);
+}
+function printTest(kind, d) {
+  const L = 'abcdefg', key = [], GAP = /\[\[\d+\]\]|\(\d+\)\s*_{2,}|_{3,}/g;
+  const items = (kind === 'quiz' ? d.questions : d.prompts).map((q, i) => {
+    const n = (i + 1) + '. ', box = { style: 'margin:12px 0;white-space:pre-wrap' };
+    if (kind === 'quiz') {
+      if (q.type === 'tf') { const a = tfTrue(q.answer); key.push(n + x(a ? 'tf' : 'tfF') + '. ' + (q.explain || '')); return h('div', box, n + q.q, h('div', {}, '\u2610 ' + x('tf') + '     \u2610 ' + x('tfF'))); }
+      if (q.type === 'fill') { key.push(n + [].concat(q.answers || []).join('; ')); return h('div', box, n + String(q.q).replace(GAP, '________')); }
+      if (q.type === 'short') { key.push(n + [].concat(q.answers || []).join(' / ') + '. ' + (q.explain || '')); return h('div', box, n + q.q, h('div', { class: 'ln' })); }
+      if (q.type === 'order') { const sh = shuffle(q.items); key.push(n + q.items.map(it => L[sh.indexOf(it)].toUpperCase()).join(' \u2192 ')); return h('div', box, n + q.q, sh.map((it, k) => h('div', {}, L[k].toUpperCase() + ') ' + it)), h('div', {}, '____________________')); }
+      if (q.type === 'multi') { key.push(n + [...answerKey(q)].sort().map(k => L[k].toUpperCase()).join(', ') + '. ' + (q.explain || '')); return h('div', box, n + q.q, q.options.map((o, k) => h('div', {}, '\u2610 ' + L[k] + ') ' + o))); }
+      if (q.type === 'match') { const defs = shuffle(q.pairs.map(p => p.definition)); key.push(n + q.pairs.map(p => p.term + ' = ' + L[defs.indexOf(p.definition)].toUpperCase()).join('; ')); return h('div', box, n + q.q, q.pairs.map(p => h('div', {}, p.term + '  \u2192  ____')), defs.map((df, k) => h('div', {}, L[k].toUpperCase() + ') ' + df))); }
+      { const ci = [...answerKey(q)][0]; key.push(n + (ci >= 0 ? L[ci].toUpperCase() + ') ' + q.options[ci] : '?') + '. ' + (q.explain || '')); } return h('div', box, n + q.q, q.options.map((o, k) => h('div', {}, L[k] + ') ' + o)));
+    }
+    key.push(n + String(q.solution || ''));
+    return h('div', box, n + String(q.prompt).replace(GAP, '________'), q.type === 'blanks' ? '' : [h('div', { class: 'ln' }), h('div', { class: 'ln' }), h('div', { class: 'ln' })]);
+  });
+  $('#printarea').replaceChildren(...[h('h1', { style: 'font-size:22pt' }, d.title || 'Quizzer'), items, h('div', { class: 'pg' }, h('h2', {}, '\u2713'), key.map(k => h('div', { style: 'margin:6px 0;white-space:pre-wrap' }, k)))].flat());
+  window.print();
+}
+
+const tfTrue = v => v === true || /^(true|pravda|wahr|верно|yes|áno|ja)$/i.test(String(v).trim());
+function answerKey(q) {
+  // understands 0-based or 1-based numbers, letters (A, B), the option text, and the fields answers / answer / correct
+  const opts = (q.options || []).map(String);
+  const raw = [].concat(q.answers != null ? q.answers : q.answer != null ? q.answer : q.correct != null ? q.correct : []);
+  const isNum = v => typeof v === 'number' || /^\d+$/.test(String(v).trim());
+  const shift = raw.filter(isNum).map(Number).some(n => n >= opts.length) ? 1 : 0;
+  const set = new Set();
+  raw.forEach(v => {
+    const sv = String(v).trim(); let k;
+    if (isNum(v)) k = Number(v) - shift;
+    else if (/^[A-Ea-e][).:]?$/.test(sv)) k = 'abcde'.indexOf(sv[0].toLowerCase());
+    else k = opts.findIndex(o => squash(o) === squash(sv));
+    if (k >= 0 && k < opts.length) set.add(k);
+  });
+  return set;
+}
+const QSCHEMA = '{"type":"mc"|"tf"|"match"|"fill"|"short"|"order"|"multi","q":string (for fill: the text with gaps written as [[1]], [[2]]),"options":[strings] (mc: 4, multi: 5),"answer":0-3 for mc (0 = first option) or true|false for tf,"answers":[...] (fill: the correct text for each gap in order; short: ALL acceptable answers, including synonyms and alternative terms; multi: the 0-based indexes of the correct options, e.g. [0,2,4]),"items":[strings in the CORRECT order] (order only),"pairs":[{"term":string,"definition":string}] (match only),"explain":string,"hint":string (a short nudge of at most 20 words, WITHOUT revealing the answer)}';
+function validQ(q) {
+  const type = q.type || 'mc';
+  if (typeof q.q !== 'string' || !q.q.trim()) return false;
+  if (type === 'mc') return (q.options || []).length === 4 && answerKey(q).size === 1;
+  if (type === 'multi') return (q.options || []).length >= 4 && answerKey(q).size >= 1;
+  if (type === 'tf') return q.answer !== undefined && q.answer !== null;
+  if (type === 'match') return (q.pairs || []).length >= 3 && q.pairs.every(pp => pp.term && pp.definition);
+  if (type === 'order') return (q.items || []).length >= 3;
+  if (type === 'fill') { const n = String(q.q).split(GAPRE).length - 1; return n >= 1 && [].concat(q.answers || []).length >= n; }
+  if (type === 'short') return [].concat(q.answers || q.answer || []).length >= 1;
+  return false;
+}
+async function checkQuestion(d, idx) {
+  const q = d.questions[idx], type = q.type || 'mc', src = (d._src || '').slice(0, 15000);
+  return ask(`You are a careful fact-checker for a school quiz. Check the question below: (1) is the answer key correct, (2) do the answer key, the explanation and the question text agree with each other${src ? ' and with the document' : ''}, (3) if the question says "select N", are exactly N options correct. ${src ? 'Treat the document as the source of truth.' : 'No document is available: rely only on well-established facts, and reply "unclear" if you are not sure.'}
+Never change the order or the number of the options, items or pairs. If everything is right reply {"verdict":"ok","why":string}. If something is wrong reply {"verdict":"fix","why":string,"fixed":${QSCHEMA}} with the WHOLE corrected question (same type "${type}", same language; correct the answer key and, where needed, the question text or the explanation). If you cannot decide reply {"verdict":"unclear","why":string}. "why" is one or two short sentences in the language of the question.
+QUESTION: ${JSON.stringify(q)}${src ? '\n\nDOCUMENT:\n' + src : ''}`, false);
+}
+async function hintFor(d, idx) {
+  const q = d.questions[idx], src = (d._src || '').slice(0, 12000);
+  const r = await ask(`Write ONE short hint (at most 20 words) for the quiz question below. The hint must nudge the student toward the answer WITHOUT stating the answer, naming the correct option or giving it away. Write it in the same language as the question.
+Reply with JSON only: {"hint":string}
+QUESTION: ${JSON.stringify(q)}${src ? '\n\nDOCUMENT:\n' + src : ''}`, false);
+  const text = String(r.hint || '').trim();
+  if (!text) throw new Error(x('aiFail'));
+  return text;
+}
+async function replaceQuestion(d, idx) {
+  const old = d.questions[idx], type = old.type || 'mc', src = (d._src || '').slice(0, 15000);
+  const others = d.questions.map(z => String(z.q)).join('\n- ');
+  const r = await ask(`Write ONE new quiz question to REPLACE the old question below. Keep the same type ("${type}") and a similar difficulty, write it in the same language as the old question, and make it clearly different from every existing question listed. ${src ? 'Base it ONLY on the document below.' : 'No document is available, so base it on the topic of the old question and state only facts you are sure of.'} ${QT[type] || QT.mc}
+Reply with JSON only: {"language":string (the English name of the language you wrote in),"question":${QSCHEMA}}
+OLD QUESTION (to replace): ${JSON.stringify(old)}
+EXISTING QUESTIONS:
+- ${others}${src ? '\n\nDOCUMENT:\n' + src : ''}`, false);
+  const nq = r.question;
+  if (!nq || (nq.type || 'mc') !== type || !validQ(nq)) throw new Error(x('replFail'));
+  if (S.proof === '1' && r.language && !/^english$/i.test(r.language)) { const tmp = { questions: [nq] }; await proof(tmp, 'questions', r.language); return tmp.questions[0]; }
+  return nq;
+}
+function maxPts(q) {
+  if (q.type === 'multi') return answerKey(q).size;
+  if (q.type === 'fill') return Math.max(1, String(q.q).split(GAPRE).length - 1);
+  if (q.type === 'match') return Math.max(1, (q.pairs || []).length);
+  if (q.type === 'order') return Math.max(1, (q.items || []).length);
+  if (!q.type || q.type === 'mc') return answerKey(q).size ? 1 : 0;
+  return 1;
+}
+
+function quiz(d) {
+  let i = 0;
+  const qs = d.questions, res = [], views = [], given = [], mx = qs.map(maxPts), tot = () => mx.reduce((a, b) => a + b, 0);
+  const earned = () => res.reduce((a, b) => a + (b || 0), 0);
+  const token = S.quizToken = {};
+  let timerInterval = null, endsAt = S.timerSeconds ? Date.now() + S.timerSeconds * 1000 : 0, timeUp = false;
+  const leftSec = () => Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+  const fmtLeft = () => { const sec = leftSec(); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };
+  function stopLiveTimer() { if (timerInterval) { clearInterval(timerInterval); timerInterval = null; } }
+  function startLiveTimer() {
+    stopLiveTimer();
+    if (!endsAt) return;
+    timerInterval = setInterval(() => {
+      if (S.quizToken !== token) { stopLiveTimer(); return; }          // the quiz was left: this timer must not touch the screen
+      const sp = document.querySelector('.timer'); if (sp) { sp.textContent = fmtLeft(); sp.classList.toggle('low', leftSec() <= 30); }
+      if (leftSec() <= 0) { stopLiveTimer(); timeUp = true; i = qs.length; render(); }
+    }, 500);
+  }
+  const checkTimer = () => { if (timerInterval && i < qs.length && Date.now() >= endsAt) { stopLiveTimer(); timeUp = true; i = qs.length; } };
+  startLiveTimer();
+
+  function build(idx, replay, msg) {
+    const q = qs[idx], max = mx[idx]; let done = false, replayFn = null;
+    const fb = h('div');
+    const next = h('button', { class: 'pri', style: 'display:none', onclick: () => { i = idx + 1; render(); } }, idx === qs.length - 1 ? t('seeRes') : t('next'));
+    const prev = idx > 0 ? h('button', { onclick: () => { i = idx - 1; render(); } }, x('prev')) : '';
+    const reveal = (pts, extra) => {
+      if (done) return false; done = true; res[idx] = pts;
+      fb.replaceChildren(h('div', { class: 'fb' }, h('strong', {}, pts >= max ? t('ok') : pts > 0 ? x('part') : t('no')), h('span', { class: 'muted' }, '(' + pts + '/' + max + ') '), extra || '', q.explain || ''));
+      next.style.display = ''; if (aiChk) aiChk.style.display = ''; if (hintBtn) hintBtn.style.display = 'none'; return true;
+    };
+    const kb = { type: q.type || 'mc', next, prev, isDone: () => done, hi: -1 };
+    const withKb = c => { c._kb = kb; return c; };
+    const hintBox = h('div');
+    const hintBtn = (q.hint || (S.provider === 'gemini' && S.key)) ? h('button', { onclick: async () => {
+      if (hintBox.querySelector('.hintbox')) { hintBox.replaceChildren(); return; }
+      hintBox.replaceChildren();
+      if (!q.hint) {
+        hintBtn.disabled = true; hintBtn.textContent = '\u2026';
+        try { q.hint = await hintFor(d, idx); updateLib(d); }
+        catch (e) { hintBox.replaceChildren(h('div', { class: 'err' }, e.message || String(e))); }
+        hintBtn.disabled = false; hintBtn.textContent = x('hint');
+        if (!q.hint) return;
+      }
+      hintBox.replaceChildren(h('div', { class: 'hintbox' }, q.hint));
+    } }, x('hint')) : '';
+    const note = h('span', { class: 'muted', style: 'flex-basis:100%;order:10' }); if (msg) note.textContent = msg;
+    const repl = (S.provider === 'gemini' && S.key) ? h('button', { style: 'margin-left:auto', onclick: async () => {
+      repl.disabled = true; repl.textContent = x('replacing'); note.textContent = '';
+      try { const nq = await replaceQuestion(d, idx); qs[idx] = nq; mx[idx] = maxPts(nq); views[idx] = null; res[idx] = undefined; updateLib(d); render(); }
+      catch (e) { repl.disabled = false; repl.textContent = x('replace'); note.textContent = e.message || String(e); }
+    } }, x('replace')) : '';
+    const aiChk = (S.provider === 'gemini' && S.key) ? h('button', { style: max === 0 ? '' : 'display:none', onclick: async () => {
+      aiChk.disabled = true; aiChk.textContent = x('aiChecking'); note.textContent = '';
+      const back = () => { aiChk.disabled = false; aiChk.textContent = x('aiCheck'); };
+      try {
+        const r = await checkQuestion(d, idx);
+        if (r.verdict === 'fix' && r.fixed) {
+          const nq = r.fixed;
+          if ((nq.type || 'mc') !== (q.type || 'mc') || !validQ(nq) || ['options', 'items', 'pairs'].some(k => (q[k] || []).length !== (nq[k] || []).length)) throw new Error(x('aiFail'));
+          const g = given[idx]; qs[idx] = nq; mx[idx] = maxPts(nq); res[idx] = undefined; given[idx] = undefined; updateLib(d);
+          views[idx] = build(idx, g, x('aiFixed') + ' ' + (r.why || '') + (g === undefined ? ' ' + x('aiAgain') : ''));
+          render();
+        } else if (r.verdict === 'ok') { note.textContent = x('aiKeyOk') + ' ' + (r.why || ''); back(); }
+        else { note.textContent = x('aiUnclear') + ' ' + (r.why || ''); back(); }
+      } catch (e) { note.textContent = e.message || String(e); back(); }
+    } }, x('aiCheck')) : '';
+    if (max === 0) { res[idx] = 0; next.style.display = ''; return withKb(h('div', { class: 'card' }, h('h2', {}, q.q), h('div', { class: 'err' }, x('nokey')), h('div', { class: 'row', style: 'margin-top:10px;align-items:center' }, prev, next, note, aiChk, repl))); }
+    let body;
+    if (q.type === 'tf') {
+      const ans = tfTrue(q.answer);
+      const btns = [true, false].map(v => h('button', { class: 'opt', onclick: () => { if (!reveal(v === ans ? 1 : 0)) return; given[idx] = v; btns.forEach((b, j) => { if ((j === 0) === ans) b.classList.add('good'); else if ((j === 0) === v) b.classList.add('bad'); }); } }, h('span', {}, x(v ? 'tf' : 'tfF'))));
+      body = btns; replayFn = v => btns[v ? 0 : 1].click(); kb.opts = btns;
+    } else if (q.type === 'fill') {
+      const parts = String(q.q).split(GAPRE), gaps = [], ans = [].concat(q.answers || []).map(String);
+      const passage = h('div', { class: 'task passage' }, parts.flatMap((txt, k) => { if (k === parts.length - 1) return [txt]; const g = h('input', { type: 'text', class: 'gap', placeholder: String(k + 1), autocomplete: 'off', spellcheck: 'false' }); gaps.push(g); return [txt, g]; }));
+      const chk = h('button', { class: 'pri', onclick: () => { if (done) return; let c = 0; gaps.forEach((g, k) => { const ok = okGap(g.value, ans[k] || ''); if (ok) c++; g.classList.add(ok ? 'good' : 'bad'); g.disabled = true; if (!ok && ans[k]) g.after(h('span', { class: 'fix' }, '(' + ans[k].split('|')[0] + ')')); }); chk.style.display = 'none'; reveal(c); } }, x('check'));
+      body = [passage, chk]; kb.chk = chk; kb.gaps = gaps;
+    } else if (q.type === 'short') {
+      const ans = [].concat(q.answers || q.answer || []).map(String);
+      const aiBox = h('div');
+      const inp = h('input', { type: 'text', placeholder: x('yours'), autocomplete: 'off' });
+      const chk = h('button', { class: 'pri', style: 'margin-top:8px', onclick: () => {
+        if (done) return; const ok = okShort(inp.value, ans); inp.disabled = true; inp.classList.add(ok ? 'sgood' : 'sbad'); chk.style.display = 'none';
+        reveal(ok ? 1 : 0, ok ? '' : x('ansIs') + ' ' + ans[0] + '. ');
+        if (!ok && S.provider === 'gemini' && S.key && inp.value.trim()) {
+          const ab = h('button', { style: 'margin-top:8px', onclick: async () => {
+            ab.disabled = true; ab.textContent = '\u2026';
+            try {
+              const r = await ask(`You are grading a student's short answer. Question: ${q.q}\nExpected answer(s): ${ans.join(' | ')}\nStudent's answer: ${inp.value}\nIs the student's answer correct in meaning? Accept synonyms, other correct terms for the same concept, different wording or word order, and small spelling mistakes. Reject answers that are vague, incomplete or wrong. Reply with JSON only: {"correct":true|false,"why":string (one short sentence in ${LNAME[S.lang]})}`, false);
+              if (r.correct) { res[idx] = 1; inp.classList.replace('sbad', 'sgood'); fb.replaceChildren(h('div', { class: 'fb' }, h('strong', {}, t('ok')), h('span', { class: 'muted' }, '(1/1) '), x('aiOk') + ' ' + (r.why || ''))); aiBox.replaceChildren(); }
+              else aiBox.replaceChildren(h('div', { class: 'muted', style: 'margin-top:8px' }, x('aiNo') + ' ' + (r.why || '')));
+            } catch (e) { ab.disabled = false; ab.textContent = x('askAI'); aiBox.replaceChildren(ab, h('div', { class: 'err' }, e.message || String(e))); }
+          } }, x('askAI'));
+          aiBox.replaceChildren(ab);
+        }
+      } }, x('check'));
+      body = [inp, chk, aiBox]; kb.chk = chk;
+    } else if (q.type === 'order') {
+      const correct = (q.items || []).map(String); let cur = shuffle(correct);
+      for (let g = 0; correct.length > 1 && g < 10 && cur.join('\n') === correct.join('\n'); g++) cur = shuffle(correct);
+      const list = h('div');
+      const draw = () => list.replaceChildren(...cur.map((it, k) => {
+        const grab = h('span', { class: 'grab' }, h('span', { class: 'grip' }, '\u2807'), h('span', {}, (k + 1) + '. ' + it));
+        const row = h('div', { class: 'mrow', 'data-v': it }, grab,
+          h('span', {}, h('button', { onclick: () => { if (done || k === 0) return; [cur[k - 1], cur[k]] = [cur[k], cur[k - 1]]; draw(); } }, '\u2191'), ' ',
+            h('button', { onclick: () => { if (done || k === cur.length - 1) return; [cur[k + 1], cur[k]] = [cur[k], cur[k + 1]]; draw(); } }, '\u2193')));
+        let st = null;
+        grab.onpointerdown = e => {
+          if (done) return; e.preventDefault(); grab.setPointerCapture(e.pointerId);
+          const rows = [...list.children], rects = rows.map(r => r.getBoundingClientRect());
+          st = { rows, rects, from: k, to: k, y0: e.clientY, pitch: rows.length > 1 ? rects[1].top - rects[0].top : rects[0].height };
+          row.classList.add('dragging');
+          rows.forEach(r => { if (r !== row) r.style.transition = 'transform .12s'; });
+        };
+        grab.onpointermove = e => {
+          if (!st) return;
+          const { rows, rects, from, pitch } = st;
+          row.style.transform = 'translateY(' + (e.clientY - st.y0) + 'px)';
+          const to = Math.max(0, Math.min(rows.length - 1, Math.floor((e.clientY - rects[0].top) / pitch)));
+          st.to = to;
+          rows.forEach((r, j) => { if (r !== row) r.style.transform = (from < to && j > from && j <= to) ? 'translateY(' + (-pitch) + 'px)' : (from > to && j >= to && j < from) ? 'translateY(' + pitch + 'px)' : ''; });
+        };
+        grab.onpointerup = grab.onpointercancel = () => {
+          if (!st) return; const { from, to } = st; st = null;
+          if (from !== to) { const moved = cur.splice(from, 1)[0]; cur.splice(to, 0, moved); }
+          draw();
+        };
+        return row;
+      }));
+      draw();
+      const chk = h('button', { class: 'pri', onclick: () => { if (done) return; let c = 0; chk.style.display = 'none'; [...list.children].forEach((r, k) => { const ok = cur[k] === correct[k]; if (ok) c++; r.classList.add(ok ? 'good' : 'bad'); }); reveal(c, c === correct.length ? '' : correct.map((v, k) => (k + 1) + '. ' + v).join(' \u2192 ') + '. '); } }, x('check'));
+      body = [list, chk]; kb.chk = chk;
+    } else if (q.type === 'multi') {
+      const corr = answerKey(q), picked = new Set();
+      const btns = q.options.map((o, k) => h('button', { class: 'opt', onclick: () => { if (done) return; picked.has(k) ? picked.delete(k) : picked.add(k); btns[k].classList.toggle('sel'); } }, h('span', { class: 'ltr' }, 'ABCDE'[k]), h('span', {}, o)));
+      const chk = h('button', { class: 'pri', style: 'margin-top:8px', onclick: () => { if (done) return; given[idx] = [...picked]; let good = 0; picked.forEach(k => { if (corr.has(k)) good++; }); const wrong = picked.size - good, over = Math.max(0, picked.size - corr.size); btns.forEach((b, k) => { b.classList.remove('sel'); if (corr.has(k)) b.classList.add('good'); else if (picked.has(k)) b.classList.add('bad'); }); chk.style.display = 'none'; const ticked = picked.size === btns.length && corr.size < btns.length; reveal(ticked ? 0 : Math.max(0, good - over), x('multiBreak').replace('{c}', good).replace('{w}', wrong) + '. ' + (ticked ? x('allTicked') + ' ' : '')); } }, x('check'));
+      body = [h('div', { class: 'muted' }, x('multiHint')), btns, chk]; replayFn = arr => { arr.forEach(k => btns[k] && btns[k].click()); chk.click(); }; kb.opts = btns; kb.chk = chk; kb.multi = true;
+    } else if (q.type === 'match') {
+      const defs = shuffle(q.pairs.map(p => p.definition));
+      const rows = q.pairs.map(p => { const s2 = h('select', {}, h('option', { value: '' }, '\u2013'), defs.map(dd => h('option', { value: dd }, dd))); return { p, s: s2, r: h('div', { class: 'mrow' }, h('span', {}, p.term), s2) }; });
+      const chk = h('button', { class: 'pri', onclick: () => { if (done) return; let c = 0; rows.forEach(o => { const ok = o.s.value === o.p.definition; if (ok) c++; o.r.classList.add(ok ? 'good' : 'bad'); o.s.disabled = true; if (!ok) o.r.append(h('div', { class: 'fix' }, o.p.definition)); }); chk.style.display = 'none'; reveal(c); } }, x('check'));
+      body = [rows.map(o => o.r), chk]; kb.chk = chk;
+    } else {
+      const ci = [...answerKey(q)][0];
+      const btns = q.options.map((o, k) => h('button', { class: 'opt', onclick: () => { if (!reveal(k === ci ? 1 : 0)) return; given[idx] = k; btns.forEach((b, j) => { if (j === ci) b.classList.add('good'); else if (j === k) b.classList.add('bad'); }); } }, h('span', { class: 'ltr' }, 'ABCD'[k]), h('span', {}, o)));
+      body = btns; replayFn = k => btns[k] && btns[k].click(); kb.opts = btns;
+    }
+    const card = h('div', { class: 'card' }, q.type === 'fill' ? '' : h('h2', {}, q.q), hintBox, body, fb, h('div', { class: 'row', style: 'margin-top:10px;align-items:center' }, prev, hintBtn, next, note, aiChk, repl));
+    if (replay !== undefined && replayFn) replayFn(replay);
+    kb.hint = hintBtn || null;
+    card._kb = kb;
+    return card;
+  }
+
+  function onKey(e, kb) {
+    if (!kb || e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target.tagName || '').toLowerCase(), typing = tag === 'input' || tag === 'textarea', onOpt = tag === 'button' && e.target.classList.contains('opt'), k = e.key;
+    const done = kb.isDone();
+    const goNext = () => { if (done && kb.next.style.display !== 'none') { e.preventDefault(); kb.next.click(); return true; } return false; };
+    const hi = n => { if (!kb.opts) return; kb.hi = Math.max(0, Math.min(kb.opts.length - 1, n)); kb.opts.forEach((o, j) => o.classList.toggle('kbhi', j === kb.hi)); kb.opts[kb.hi].scrollIntoView({ block: 'nearest' }); };
+    if (k === 'Enter') {
+      if ((tag === 'button' && !onOpt) || tag === 'select' || tag === 'a') return;
+      if (goNext()) return;
+      if (done) return;
+      if (kb.gaps && typing) { const j = kb.gaps.indexOf(e.target); if (j >= 0 && j < kb.gaps.length - 1) { e.preventDefault(); kb.gaps[j + 1].focus(); return; } }
+      if (kb.opts && !kb.multi) { e.preventDefault(); const t0 = onOpt ? e.target : kb.opts[kb.hi]; if (t0) t0.click(); return; }
+      if (kb.chk) { e.preventDefault(); kb.chk.click(); }
+      return;
+    }
+    if (typing || tag === 'select') return;
+    if (k === 'ArrowLeft') { if (kb.prev) { e.preventDefault(); kb.prev.click(); } }
+    else if (k === 'ArrowRight') goNext();
+    else if ((k === 'ArrowDown' || k === 'ArrowUp') && kb.opts && !done) { e.preventDefault(); hi(kb.hi < 0 ? (k === 'ArrowDown' ? 0 : kb.opts.length - 1) : kb.hi + (k === 'ArrowDown' ? 1 : -1)); }
+    else if (k === ' ' && kb.opts && !done && kb.hi >= 0 && !onOpt) { e.preventDefault(); kb.opts[kb.hi].click(); }
+    else if ((k === 'h' || k === 'H') && kb.hint && !done) { e.preventDefault(); kb.hint.click(); }
+    else if (/^[a-e]$/i.test(k) && kb.opts && !done && !e.shiftKey) { const j = k.toLowerCase().charCodeAt(0) - 97; if (kb.opts[j]) { e.preventDefault(); hi(j); kb.opts[j].click(); } }
+  }
+
+  function render() {
+    checkTimer();
+    if (i >= qs.length) {
+      stopLiveTimer();
+      const total = tot(), pts = earned(), pct = Math.round(100 * pts / (total || 1));
+      const wrong = qs.filter((q, k) => (res[k] || 0) < mx[k]);
+      return show(h('h1', {}, t('done')), h('div', { class: 'card' }, h('div', { class: 'mark big' }, pts + '/' + total), timeUp ? h('div', { class: 'err' }, x('timeUp')) : '', h('h2', {}, x('resPts').replace('{s}', pts).replace('{n}', total).replace('{p}', pct)),
+        h('p', {}, pct >= 80 ? t('r1') : pct >= 50 ? t('r2') : t('r3')),
+        h('div', { class: 'row' }, h('button', { class: 'pri', onclick: () => { i = 0; res.length = 0; views.length = 0; given.length = 0; timeUp = false; endsAt = S.timerSeconds ? Date.now() + S.timerSeconds * 1000 : 0; S.quizToken = token; startLiveTimer(); render(); } }, t('retake')),
+          wrong.length ? h('button', { onclick: () => quiz({ title: d.title, questions: wrong, _src: d._src }) }, x('retry') + ' (' + wrong.length + ')') : '',
+          h('button', { onclick: () => { i = qs.length - 1; render(); } }, x('prev')),
+          PRE ? '' : h('button', { onclick: generate }, t('newQuiz')), PRE ? '' : h('button', { onclick: home }, t('change'))), shareBar('quiz', d)));
+    }
+    const card = views[i] || (views[i] = build(i));
+    const hint = matchMedia('(hover: none)').matches ? '' : h('div', { class: 'muted', style: 'text-align:center;margin-top:4px' }, x('kbHint'));
+    const stopBox = () => {
+      const btn = S.key ? h('button', { style: 'margin-top:8px', onclick: async () => { btn.disabled = true; btn.textContent = '\u2026'; try { await topUp(d); } catch (e) { btn.disabled = false; btn.textContent = x('topUp'); btn.after(h('div', { style: 'margin-top:6px' }, e.message || String(e))); } } }, x('topUp')) : '';
+      return h('div', { class: 'err' }, x('stopped').replace('{n}', d._stopped.n).replace('{m}', d._stopped.m) + ' ' + d._stopped.why, h('div', {}, btn));
+    };
+    show(...[(d._short && i === 0) ? h('div', { class: 'muted', style: 'margin-bottom:8px' }, x('fewer').replace('{n}', d._short)) : '', (d._stopped && i === 0) ? stopBox() : ''], h('div', { class: 'qhead' }, h('span', {}, d.title || t('quiz')), (endsAt && timerInterval) ? h('span', { class: 'timer' }, fmtLeft()) : '', h('span', {}, t('qOf', { i: i + 1, n: qs.length })), h('span', { class: 'tag' }, x('points') + ': ' + mx[i])),
+      h('div', { class: 'bar' }, h('i', { style: 'width:' + (100 * i / qs.length) + '%' })), card, hint);
+    S.kb = e => onKey(e, card._kb);
+  }
+  render();
+}
+
+function writing(d) {
+  S.quizToken = null;
+  const cards = d.prompts.map((p, i) => {
+    const GAP = /\[\[\d+\]\]|\(\d+\)\s*_{2,}|_{3,}/g;
+    const parts = p.type === 'blanks' ? String(p.prompt).split(GAP) : [String(p.prompt)];
+    const inline = parts.length > 1, gaps = [];
+    const ta = h('textarea', { placeholder: t('ph') });
+    const getAns = () => inline ? gaps.map((g, k) => (k + 1) + ') ' + g.value.trim()).join('\n') : ta.value;
+    const filled = () => inline ? gaps.some(g => g.value.trim()) : ta.value.trim().length >= 10;
+    const ansList = inline ? (Array.isArray(p.answers) && p.answers.length ? p.answers.map(String) : String(p.solution || '').split(/\s*\d+\)\s*/).filter(Boolean)) : [];
+    const passage = inline
+      ? h('div', { class: 'task passage' }, parts.flatMap((txt, k) => {
+          if (k === parts.length - 1) return [txt];
+          const g = h('input', { type: 'text', class: 'gap', placeholder: String(k + 1), autocomplete: 'off', spellcheck: 'false' });
+          gaps.push(g); return [txt, g];
+        }))
+      : h('div', { class: 'task' }, p.prompt);
+    const wc = h('span', { class: 'muted' }, '0 ' + t('words'));
+    ta.oninput = () => wc.textContent = (ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0) + ' ' + t('words');
+    const out = h('div');
+    const btn = h('button', { class: 'pri', onclick: async () => {
+      if (!filled()) { out.replaceChildren(h('div', { class: 'err' }, t('more'))); return; }
+      if (inline && ansList.length) {
+        let c = 0;
+        gaps.forEach((g, k) => { const ok = okGap(g.value, ansList[k] || ''); if (ok) c++; g.classList.add(ok ? 'good' : 'bad'); g.disabled = true; if (!ok && ansList[k]) g.after(h('span', { class: 'fix' }, '(' + String(ansList[k]).split('|')[0] + ')')); });
+        out.replaceChildren(h('div', { class: 'fb' }, h('strong', {}, c + ' / ' + gaps.length))); btn.disabled = true; return;
+      }
+      btn.disabled = true; btn.textContent = t('grading'); out.replaceChildren();
+      try {
+        const r = await ask(`You are a fair, encouraging teacher. Grade the student's answer to the prompt using the rubric and the source excerpt. Reply with JSON only: {"score":0-10 integer,"summary":string,"strengths":[string],"improvements":[string]}. Write the summary, strengths and improvements in ${LNAME[S.lang]}.
+PROMPT: ${p.prompt}
+MODEL SOLUTION (wording may differ, substance must match): ${p.solution || 'n/a'}
+RUBRIC: ${(p.rubric || []).join('; ')}
+SOURCE EXCERPT: ${alltext().slice(0, 12000)}
+STUDENT ANSWER: ${getAns()}`, false);
+        const list = a => h('ul', {}, (a || []).map(x => h('li', {}, x)));
+        out.replaceChildren(h('div', { class: 'fb' }, h('div', { class: 'grade' }, h('span', { class: 'mark' }, r.score + '/10'), h('span', { class: 'muted' }, t('score'))), h('p', {}, r.summary),
+          h('strong', {}, t('str')), list(r.strengths), h('div', { style: 'height:8px' }), h('strong', {}, t('imp')), list(r.improvements)));
+      } catch (e) { out.replaceChildren(h('div', { class: 'err' }, e.message || String(e))); }
+      btn.disabled = false; btn.textContent = t('fbAgain');
+    } }, inline && ansList.length ? x('check') : t('fb'));
+    const tagKey = { blanks: 'blanksTag', problem: 'problemTag' }[p.type] || 'writtenTag';
+    const solBox = h('div');
+    const solBtn = h('button', { onclick: () => { solBox.replaceChildren(h('div', { class: 'fb', style: 'white-space:pre-wrap' }, h('strong', {}, TT[S.lang].sol + ': '), String(p.solution || ''))); solBtn.style.display = 'none'; } }, TT[S.lang].sol);
+    return h('div', { class: 'card' }, h('div', { class: 'qhead' }, h('span', {}, t('pOf', { i: i + 1, n: d.prompts.length })), h('span', { class: 'tag' }, TT[S.lang][tagKey])),
+      passage, h('p', { class: 'muted' }, p.guidance), inline ? '' : ta, h('div', { class: 'row', style: 'align-items:center' }, btn, solBtn, inline ? '' : wc), out, solBox);
+  });
+  show(h('h1', {}, d.title || t('writing')), h('p', { class: 'sub' }, t('wsub')), d._short ? h('p', { class: 'muted' }, x('fewer').replace('{n}', d._short)) : '', d._stopped ? h('div', { class: 'err' }, x('stopped').replace('{n}', d._stopped.n).replace('{m}', d._stopped.m) + ' ' + d._stopped.why) : '', cards,
+    h('div', { class: 'row' }, PRE ? '' : h('button', { onclick: generate }, t('newP')), PRE ? '' : h('button', { onclick: home }, t('change'))), shareBar('writing', d));
+}
+
+S.lang = guessLang();
+document.getElementById('themebtn').onclick = () => setTheme(isDark() ? 'light' : 'dark');
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintTheme);
+try { S.key = localStorage.getItem('qz-gkey') || ''; S.model = localStorage.getItem('qz-gmodel') || S.model; S.models = JSON.parse(localStorage.getItem('qz-models') || 'null'); S.timerSeconds = +localStorage.getItem('qz-timer') || 0; } catch (e) {}
+document.addEventListener('keydown', e => { if (S.kb) S.kb(e); });
+if (PRE) { if (PRE.lang && LN[PRE.lang]) S.lang = PRE.lang; PRE.k === 'quiz' ? quiz(PRE.d) : writing(PRE.d); }
+else { home(); openShared(); window.addEventListener('hashchange', openShared); }
+</script>
+</body>
+</html>
