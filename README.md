@@ -76,4 +76,4 @@ Suggestions, bug reports and feedback are welcome!
 
 ---
 
-*Built with ❤️ by [VK-dev-sk](https://github.com/VK-dev-sk) for students like me.
+*Built with ❤️ by [VK-dev-sk](https://github.com/VK-dev-sk) for students like me.*
