@@ -35,6 +35,8 @@ test('fails closed for unknown or ambiguous units', () => {
   assert.equal(compareNumericAnswers('5 widgets', '5 widgets'), false);
   assert.equal(compareNumericAnswers('10 furlongs', '10 m'), false);
   assert.equal(compareNumericAnswers('10 m', '10 unknown'), false);
+  assert.equal(compareNumericAnswers('10 M', '10 m'), false);
+  assert.equal(compareNumericAnswers('10 S', '10 s'), false);
 });
 
 test('returns null for non-numeric text so the existing text grader can handle it', () => {
