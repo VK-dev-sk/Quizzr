@@ -68,6 +68,18 @@ Links
 
 ---
 
+Short-answer numeric grading
+
+Numeric short answers are compared using a conservative unit registry. Equivalent supported units can be converted before the existing 1% numeric tolerance is applied. Answers with incompatible dimensions, unknown units, or a unit on only one side do not receive automatic numeric credit; non-numeric text continues through the existing text grader.
+
+Supported unit families include length (m, cm, mm, km), mass (kg, g, mg), time (s, min, h), volume (L, mL), area (m², cm²), temperature (K, °C, °F), speed (m/s, km/h), force (N), energy (J), power (W), pressure (Pa, kPa), frequency (Hz), and percentages/ratios. Common English unit names and aliases are included. Unsupported or ambiguous units require manual or AI evaluation.
+
+Run the regression tests with Node.js (no third-party test framework required):
+
+```sh
+node --test tests/grading.test.js
+```
+
 Project Status
 
 Quizzr is an actively developed project. New features, improvements and fixes may be introduced over time.
