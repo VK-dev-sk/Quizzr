@@ -23,15 +23,15 @@
   add('volume', 1e-3, ['ml', 'mL', 'millilitre', 'milliliter', 'millilitres', 'milliliters']);
   add('area', 1, ['m2', 'm²', 'sq m', 'square metre', 'square meter']);
   add('area', 1e-4, ['cm2', 'cm²', 'sq cm', 'square centimetre', 'square centimeter']);
-  add('temperature', 1, ['k', 'kelvin']);
+  add('temperature', 1, ['k', 'K', 'kelvin']);
   add('temperature', 1, ['°c', 'celsius', 'deg c', 'degrees celsius'], 273.15);
   add('temperature', 5 / 9, ['°f', 'fahrenheit', 'deg f', 'degrees fahrenheit'], 255.3722222222222);
-  add('force', 1, ['n', 'newton', 'newtons']);
-  add('energy', 1, ['j', 'joule', 'joules']);
-  add('power', 1, ['w', 'watt', 'watts']);
-  add('pressure', 1, ['pa', 'pascal', 'pascals']);
-  add('pressure', 1000, ['kpa']);
-  add('frequency', 1, ['hz', 'hertz']);
+  add('force', 1, ['n', 'N', 'newton', 'newtons']);
+  add('energy', 1, ['j', 'J', 'joule', 'joules']);
+  add('power', 1, ['w', 'W', 'watt', 'watts']);
+  add('pressure', 1, ['pa', 'Pa', 'pascal', 'pascals']);
+  add('pressure', 1000, ['kpa', 'kPa']);
+  add('frequency', 1, ['hz', 'Hz', 'hertz']);
   add('speed', 1, ['m/s', 'm s-1', 'm s⁻¹']);
   add('speed', 1000 / 3600, ['km/h', 'km h-1', 'km h⁻¹']);
   add('dimensionless', 1, ['ratio']);
@@ -50,7 +50,7 @@
       .replace(/[‐‑‒–−]/g, '-')
       .replace(/\s+/g, ' ')
       .replace(/\s*([/])\s*/g, '$1');
-    const unit = UNIT_ALIASES.get(normalized);
+    const unit = UNIT_ALIASES.get(rawUnit) || (rawUnit.length === 1 && rawUnit !== rawUnit.toLowerCase() ? null : UNIT_ALIASES.get(normalized));
     return { value: numeric, unit: unit || null, hasUnit: true };
   }
 
