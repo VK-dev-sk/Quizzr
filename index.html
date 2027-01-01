@@ -95,6 +95,7 @@ input.gap:disabled{opacity:1;-webkit-text-fill-color:currentColor}
 .themebtn svg{width:20px;height:20px}
 @media print{.themebtn{display:none}}
 </style>
+<script src="./grading.js"></script>
 </head>
 <body>
 <main id="app"></main>
@@ -620,13 +621,12 @@ function home() {
 const shuffle = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const GAPRE = /\[\[\d+\]\]|\(\d+\)\s*_{2,}|_{3,}/g;
-const numOf = v => { const m = String(v).replace(/\s/g, '').replace(',', '.').match(/^-?\d*\.?\d+(?:e-?\d+)?/i); return m ? parseFloat(m[0]) : NaN; };
 const STOP = new Set(['a', 'aj', 'i', 'ani', 'alebo', 'the', 'and', 'or', 'und', 'oder', 'и', 'или', 'je', 'su']);
 const toks = v => norm(v).split(' ').filter(w => w && !STOP.has(w));
 const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[a.length][b.length]; };
 const sameTok = (a, b) => a === b || (Math.min(a.length, b.length) >= 6 && lev(a, b) <= 1) || (Math.min(a.length, b.length) >= 10 && lev(a, b) <= 2);
 const okLoose = (val, a) => { const vt = toks(val), at = toks(a); return vt.length > 0 && at.length > 0 && at.every(w => vt.some(x2 => sameTok(x2, w))) && vt.length <= at.length + 3; };
-const okShort = (val, ans) => { const n = numOf(val); return ans.some(a => { const na = numOf(a); if (!isNaN(n) && !isNaN(na)) return Math.abs(n - na) <= Math.abs(na) * 0.01 + 1e-12; return okGap(val, a) || okLoose(val, a); }); };
+const okShort = (val, ans) => ans.some(a => { const numeric = QuizzrGrading.compareNumericAnswers(val, a); if (numeric !== null) return numeric; return okGap(val, a) || okLoose(val, a); });
 const squash = v => norm(String(v || '').replace(/(\d)[.,](?=\d)/g, '$1\u01c2')).replace(/([\p{L}\p{N}]) (?=[\p{L}\p{N}])/gu, '$1');
 const okGap = (val, ans) => { const v = squash(val); return !!v && String(ans).split('|').some(a => squash(a) === v); };
 function lib() { try { return JSON.parse(localStorage.getItem('qz-lib') || '[]'); } catch (e) { return []; } }
@@ -693,11 +693,22 @@ async function giveLink(url, msg) {
   if (await copyText(url)) msg.textContent = x('copied');
   else { const box = h('input', { type: 'text', readonly: '', value: url, style: 'width:260px;margin:0', onfocus: e => e.target.select() }); msg.replaceChildren(box); box.focus(); }
 }
-function exportHtml(kind, d) {
+async function exportHtml(kind, d) {
+  let gradingSource;
+  try {
+    const response = await fetch('./grading.js');
+    if (!response.ok) throw new Error('Could not load the grading helper (' + response.status + ')');
+    gradingSource = await response.text();
+  } catch (e) {
+    alert('Standalone export failed: ' + (e.message || String(e)));
+    return;
+  }
+  const gradingTag = '<script src="./grading.js"></script>';
+  const embeddedGrading = '<scr' + 'ipt>' + gradingSource.replace(/<\/script/gi, '<\\/script') + '</scr' + 'ipt>';
   const payload = { k: kind, lang: S.lang, d: JSON.parse(JSON.stringify(d, (k, v) => (k === '_src' || k === '_id' || k === '_stopped' || k === '_flag') ? undefined : v)) };
   const OPEN = '<scr' + 'ipt id="pre">', CLOSE = '</scr' + 'ipt>';
   const pre = OPEN + 'window.__PRE=' + JSON.stringify(payload).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, ' ') + ';' + CLOSE;
-  const html = ORIGINAL_HTML.replace(new RegExp(OPEN + '[\\s\\S]*?' + CLOSE + '\\n?'), '').replace(new RegExp('<scr' + 'ipt src="[^"]*(?:jszip|pdf\\.js)[^"]*"></scr' + 'ipt>\\n?', 'g'), '').replace('<head>', '<head>\n' + pre);
+  const html = ORIGINAL_HTML.replace(gradingTag, embeddedGrading).replace(new RegExp(OPEN + '[\\s\\S]*?' + CLOSE + '\\n?'), '').replace(new RegExp('<scr' + 'ipt src="[^"]*(?:jszip|pdf\\.js)[^"]*"></scr' + 'ipt>\\n?', 'g'), '').replace('<head>', '<head>\n' + pre);
   const name = (d.title || 'quiz').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'quiz';
   const a = h('a', { href: URL.createObjectURL(new Blob([html], { type: 'text/html' })), download: name + '.html' });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
