@@ -19,15 +19,16 @@ Quizzer converts your class materials into instant quizzes and graded writing ex
 1. Go to [Quizzer]((https://quizzer.run.place/)).
 2. Drop in your document or notes.
 3. Pick a quiz or writing test, then adjust your difficulty, length, and language.
-4. Start practicing right away.
+4. Quizzr supports a Bring Your Own Key (BYOK) system, allowing users to connect their own AI API keys from supported providers.
+5. Start practicing right away.
 
 ## Tech Stack
 
 Built with vanilla HTML5, CSS3, and JavaScript alongside PDF.js, JSZip, and AI question generation.
+I'm still developing the project, and I'd really appreciate some honest feedback.
 
 ## Links
 
 - **Live App:** https://quizzer.run.place/
-- **Repository:** https://github.com
 
 *Created by VK-dev-sk for students.*
