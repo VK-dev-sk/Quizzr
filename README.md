@@ -4,7 +4,7 @@
 
 Quizzer converts your class materials into instant quizzes and graded writing exams with AI.
 
-**[Launch Quizzer](https://run.place)** · **[Source Code](https://github.com)**
+**[Launch Quizzer]((https://quizzer.run.place/))**
 
 ## What It Offers
 
@@ -16,7 +16,7 @@ Quizzer converts your class materials into instant quizzes and graded writing ex
 
 ## How to Use It
 
-1. Go to [Quizzer](https://run.place).
+1. Go to [Quizzer]((https://quizzer.run.place/)).
 2. Drop in your document or notes.
 3. Pick a quiz or writing test, then adjust your difficulty, length, and language.
 4. Start practicing right away.
@@ -27,7 +27,7 @@ Built with vanilla HTML5, CSS3, and JavaScript alongside PDF.js, JSZip, and AI q
 
 ## Links
 
-- **Live App:** https://run.place
+- **Live App:** https://quizzer.run.place/
 - **Repository:** https://github.com
 
 *Created by VK-dev-sk for students.*
