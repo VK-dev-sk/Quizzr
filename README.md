@@ -4,7 +4,7 @@
 
 Quizzer converts your class materials into instant quizzes and graded writing exams with AI.
 
-**[Launch Quizzer]((https://quizzer.run.place/))**
+**[Launch Quizzer](https://quizzer.run.place/)**
 
 ## What It Offers
 
