@@ -1,79 +1,33 @@
-# Quizzr
+# Quizzer
 
-### Turn your documents into interactive quizzes and writing tests.
+### Turn your study notes into interactive practice tests.
 
-Quizzr is an AI-powered study tool that transforms your documents into interactive quizzes and written tests. Upload your study materials, customize your test, and let AI help you prepare for exams more efficiently.
+Quizzer converts your class materials into instant quizzes and graded writing exams with AI.
 
-**[Visit Quizzr](https://bubu.run.place/)** · **[View Source Code](https://github.com/VK-dev-sk/Quizzr)**
+**[Launch Quizzer](https://run.place)** · **[Source Code](https://github.com)**
 
----
+## What It Offers
 
-Features
+- **Instant AI Quizzes:** Builds practice questions directly from your uploaded files.
+- **Graded Writing Tests:** Checks written responses and gives targeted AI feedback.
+- **Flexible Formats & Difficulty:** Supports 6+ question styles, custom test lengths, and Easy, Medium, or Hard levels.
+- **Broad Document Support:** Works with `.pdf`, `.docx`, `.pptx` (`.ppt`, `.pptm`), and `.txt` files across multiple languages.
+- **Save, Share & Export:** Store tests locally, share them via link, print them, or export standalone HTML files in light or dark mode.
 
-- **AI Quiz Generation** – Automatically generate quizzes based on your uploaded documents.
-- **Writing Tests** – Create written-answer tests with AI-generated feedback.
-- **Multiple Question Types** – Multiple choice, true/false, matching, fill-in-the-blank, short answers, ordering and more.
-- **Customizable Difficulty** – Choose between Easy, Medium and Hard.
-- **Flexible Test Length** – Choose how many questions or writing prompts you want.
-- **Multiple File Formats** – Upload PDF, Word, PowerPoint or text documents.
-- **Multilingual Support** – Generate tests in your selected language.
-- **Saved Tests** – Keep your generated tests and access them later.
-- **Shareable Tests** – Share your quizzes and writing tests through links.
-- **Export Options** – Export tests as standalone HTML files or print them.
-- **Dark & Light Themes** – Choose the appearance you prefer.
+## How to Use It
 
-Getting Started
+1. Go to [Quizzer](https://run.place).
+2. Drop in your document or notes.
+3. Pick a quiz or writing test, then adjust your difficulty, length, and language.
+4. Start practicing right away.
 
-Using Quizzr is simple:
+## Tech Stack
 
-1. Open [Quizzr](https://bubu.run.place/).
-2. Upload your study material.
-3. Choose between a multiple-choice quiz or a writing test.
-4. Customize the question types, difficulty and number of questions.
-5. Select your preferred language.
-6. Generate your test and start studying!
+Built with vanilla HTML5, CSS3, and JavaScript alongside PDF.js, JSZip, and AI question generation.
 
-Supported File Formats
+## Links
 
-Quizzr supports the following document formats:
+- **Live App:** https://run.place
+- **Repository:** https://github.com
 
-| Format | File extension |
-|---|---|
-| PDF | `.pdf` |
-| Microsoft Word | `.docx` |
-| PowerPoint | `.pptx`, `.pptm`, `.ppt` |
-| Text files | `.txt` |
-
-Why Quizzr?
-
-Studying from long documents can be time-consuming. Quizzr makes the process easier by turning your existing study materials into interactive learning experiences.
-
-Instead of manually creating questions, you can generate practice tests directly from your notes and focus on understanding and remembering the material.
-
-Technology
-
-Quizzr is built using:
-
-- HTML5
-- CSS3
-- JavaScript
-- PDF.js
-- JSZip
-- AI-powered question generation
-
-Links
-
-- **Website:** https://bubu.run.place/
-- **GitHub:** https://github.com/VK-dev-sk/Quizzr
-
----
-
-Project Status
-
-Quizzr is an actively developed project. New features, improvements and fixes may be introduced over time.
-
-Suggestions, bug reports and feedback are welcome!
-
----
-
-*Built with ❤️ by [VK-dev-sk](https://github.com/VK-dev-sk) for students like me.*
+*Created by VK-dev-sk for students.*
